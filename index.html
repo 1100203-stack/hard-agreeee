@@ -984,6 +984,90 @@
       color: #fde047;
       margin-bottom: 8px;
     }
+
+    /* ==========================================
+       🧊 同意：籠中窺夢（視錯覺對齊解謎）樣式
+       ========================================== */
+    .cage-btn-unlocked {
+      margin-top: 10px;
+      width: 100%;
+      padding: 13px 12px;
+      font-size: 14px;
+      font-weight: 900;
+      border: 1.5px solid #818cf8;
+      border-radius: 12px;
+      cursor: pointer;
+      background: linear-gradient(90deg, #312e81 0%, #0f766e 50%, #4338ca 100%);
+      color: #fff;
+      box-shadow: 0 0 22px rgba(129, 140, 248, 0.42), 0 4px 0 rgba(0, 0, 0, 0.45);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+    .cage-btn-unlocked:hover {
+      filter: brightness(1.1);
+    }
+    .cage-btn-unlocked:active {
+      transform: translateY(2px) scale(0.99);
+    }
+    .cage-hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      font-weight: 800;
+      margin-bottom: 10px;
+      background: rgba(2, 6, 23, 0.65);
+      padding: 8px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(129, 140, 248, 0.3);
+    }
+    .cage-canvas-wrap {
+      position: relative;
+      width: 100%;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 2px solid #818cf8;
+      box-shadow: 0 0 28px rgba(129, 140, 248, 0.32);
+      background: #020617;
+      margin-bottom: 10px;
+    }
+    .cage-align-bar {
+      width: 100%;
+      height: 10px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .cage-align-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #818cf8, #34d399, #facc15);
+      transition: width 0.08s linear;
+    }
+    .cage-cheat-hint {
+      display: none;
+      margin-bottom: 8px;
+      padding: 7px 10px;
+      border-radius: 10px;
+      background: rgba(250, 204, 21, 0.14);
+      border: 1px solid rgba(250, 204, 21, 0.6);
+      color: #fde047;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .cage-cheat-hint.active {
+      display: block;
+    }
+    .cage-status {
+      min-height: 22px;
+      font-size: 13px;
+      font-weight: 800;
+      color: #a5b4fc;
+      margin-bottom: 6px;
+    }
   </style>
 </head>
 <body>
@@ -995,7 +1079,10 @@
         <span class="pill" id="levelPill">Lv.1 暖身</span>
         <button class="cheat-badge" id="cheatBadge" type="button" title="點擊關閉作弊模式">[作弊模式 ON]</button>
       </div>
-      <button class="mute-btn" id="muteBtn" type="button">🔊 音效開</button>
+      <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+        <span class="pill" id="remotePinPill" title="輸入到 agree-control.html 可遠端控制" style="color:#fde047; border-color:rgba(250,204,21,0.45); background:rgba(250,204,21,0.12);">PIN：<strong id="remotePinText">------</strong></span>
+        <button class="mute-btn" id="muteBtn" type="button">🔊 音效開</button>
+      </div>
     </div>
     <div class="warning">🤡 警告：最高分達 8 分（或開作弊）可解鎖「不同意射線」小遊戲</div>
     <h1 id="gameTitle" title="連點 5 下可開關作弊模式">Agreeee! 坑人地獄版</h1>
@@ -1015,6 +1102,7 @@
       <button class="minigame-btn-locked" id="testSliceBtn" type="button">🔒 小遊戲：同意切不同意（最高分需達 20 分，目前 0/20）</button>
       <button class="minigame-btn-locked" id="testMineBtn" type="button">🔒 小遊戲：同意掃雷（最高分需達 24 分，目前 0/24）</button>
       <button class="minigame-btn-locked" id="testDollBtn" type="button">🔒 小遊戲：同意套娃（最高分需達 28 分，目前 0/28）</button>
+      <button class="minigame-btn-locked" id="testCageBtn" type="button">🔒 小遊戲：籠中窺夢（最高分需達 32 分，目前 0/32）</button>
       <div class="lock-hint" id="lockHint"></div>
     </section>
 
@@ -1127,11 +1215,31 @@
         <button class="doll-portal-btn" data-game="whack" type="button">🔨 進入：捶不同意</button>
         <button class="doll-portal-btn" data-game="vase" type="button">🏺 進入：同意砸罐</button>
         <button class="doll-portal-btn" data-game="slice" type="button">✂️ 進入：同意切不同意</button>
-        <button class="doll-portal-btn" data-game="mine" type="button" style="grid-column: span 2;">💣 進入：同意掃雷</button>
+        <button class="doll-portal-btn" data-game="mine" type="button">💣 進入：同意掃雷</button>
+        <button class="doll-portal-btn" data-game="cage" type="button">🧊 進入：籠中窺夢</button>
       </div>
       <button class="primary-btn hidden" id="dollCheatHitBtn" type="button" style="margin-bottom:8px; background:linear-gradient(90deg,#facc15,#f97316); color:#422006;">✨ 作弊特權：一鍵爆破一層套娃</button>
       <div class="doll-status" id="dollStatus">選擇任意小遊戲通關，即可剝開一層「不同意套娃」！</div>
       <button class="sub-btn" id="dollExitBtn" type="button">退出套娃並返回首頁</button>
+    </section>
+
+    <!-- 3.10 同意：籠中窺夢（視錯覺對齊解謎）畫面 -->
+    <section id="cageScreen" class="hidden">
+      <div class="cage-hud">
+        <span>謎題：<strong id="cageStage" style="color:#a5b4fc;">1 / 3</strong></span>
+        <span>主題：<strong id="cageTitle" style="color:#34d399;">雙半圓之約</strong></span>
+        <span>共鳴：<strong id="cagePct" style="color:#fde047;">0%</strong></span>
+      </div>
+      <div class="cage-align-bar">
+        <div class="cage-align-fill" id="cageAlignFill"></div>
+      </div>
+      <div class="cage-canvas-wrap">
+        <canvas id="cageCanvas" width="520" height="340"></canvas>
+      </div>
+      <div class="cage-cheat-hint" id="cageCheatHint"></div>
+      <button class="primary-btn hidden" id="cageCheatSnapBtn" type="button" style="margin-bottom:8px; background:linear-gradient(90deg,#facc15,#f97316); color:#422006;">✨ 作弊特權：一鍵完美對齊</button>
+      <div class="cage-status" id="cageStatus">拖曳旋轉立方體（或用方向鍵），將兩個「同意碎片」拼在一起！</div>
+      <button class="sub-btn" id="cageExitBtn" type="button">返回首頁</button>
     </section>
 
     <!-- 4. 結束畫面 -->
@@ -1186,6 +1294,14 @@
        2. 遊戲狀態與 DOM 元素
        ========================================== */
     const STORAGE_KEY = "agreeee_hell_best";
+    const REMOTE_PIN_KEY = "agreeee_remote_pin";
+    const REMOTE_CTRL_KEY = "agreeee_remote_ctrl";
+    let remotePin = String(Math.floor(100000 + Math.random() * 900000));
+    localStorage.setItem(REMOTE_PIN_KEY, remotePin);
+    let lastRemoteSeq = 0;
+    let remoteInvincible = false;
+    let remoteFreezeTime = false;
+    let remoteTimeScale = 1;
     let score = 0;
     let bestScore = Number(localStorage.getItem(STORAGE_KEY) || 0);
     let currentQ = null;
@@ -1203,6 +1319,8 @@
     const scoreText = document.getElementById("scoreText");
     const levelPill = document.getElementById("levelPill");
     const cheatBadge = document.getElementById("cheatBadge");
+    const remotePinText = document.getElementById("remotePinText");
+    if (remotePinText) remotePinText.textContent = remotePin;
     const muteBtn = document.getElementById("muteBtn");
     const gameTitle = document.getElementById("gameTitle");
 
@@ -1214,6 +1332,7 @@
     const sliceScreen = document.getElementById("sliceScreen");
     const mineScreen = document.getElementById("mineScreen");
     const dollScreen = document.getElementById("dollScreen");
+    const cageScreen = document.getElementById("cageScreen");
     const endScreen = document.getElementById("endScreen");
     const homeBestScore = document.getElementById("homeBestScore");
     const testLaserBtn = document.getElementById("testLaserBtn");
@@ -1222,6 +1341,7 @@
     const testSliceBtn = document.getElementById("testSliceBtn");
     const testMineBtn = document.getElementById("testMineBtn");
     const testDollBtn = document.getElementById("testDollBtn");
+    const testCageBtn = document.getElementById("testCageBtn");
     const lockHint = document.getElementById("lockHint");
     const questionText = document.getElementById("questionText");
     const cheatAnswer = document.getElementById("cheatAnswer");
@@ -1303,6 +1423,7 @@
       updateHomeUI();
       if (mineActive) updateMinePixelCheat();
       if (dollActive) updateDollUI();
+      if (cageActive) updateCageCheatUI();
     }
 
     function updateCheatHighlight() {
@@ -1373,6 +1494,15 @@
         testDollBtn.className = "minigame-btn-locked";
         testDollBtn.textContent = `🔒 小遊戲：同意套娃（最高分需達 28 分，目前 ${bestScore}/28）`;
       }
+
+      const cageUnlocked = bestScore >= 32 || cheatMode;
+      if (cageUnlocked) {
+        testCageBtn.className = "cage-btn-unlocked";
+        testCageBtn.textContent = "🧊 進入小遊戲：籠中窺夢（已解鎖）";
+      } else {
+        testCageBtn.className = "minigame-btn-locked";
+        testCageBtn.textContent = `🔒 小遊戲：籠中窺夢（最高分需達 32 分，目前 ${bestScore}/32）`;
+      }
     }
     function showHome() {
       playing = false;
@@ -1383,6 +1513,7 @@
       stopSliceGame();
       stopMineGame();
       stopDollGame();
+      stopCageGame();
       document.body.classList.remove("hell-bg-active");
       gameScreen.classList.add("hidden");
       laserScreen.classList.add("hidden");
@@ -1391,6 +1522,7 @@
       sliceScreen.classList.add("hidden");
       mineScreen.classList.add("hidden");
       dollScreen.classList.add("hidden");
+      cageScreen.classList.add("hidden");
       endScreen.classList.add("hidden");
       startScreen.classList.remove("hidden");
       levelPill.textContent = "Lv.1 暖身";
@@ -1411,6 +1543,7 @@
       sliceScreen.classList.add("hidden");
       mineScreen.classList.add("hidden");
       dollScreen.classList.add("hidden");
+      cageScreen.classList.add("hidden");
       endScreen.classList.add("hidden");
       gameScreen.classList.remove("hidden");
       nextQuestion();
@@ -1453,7 +1586,8 @@
       timeLeft = maxTime;
       timerBar.style.width = "100%";
       timer = setInterval(() => {
-        timeLeft -= 50;
+        if (remoteFreezeTime) return;
+        timeLeft -= 50 * remoteTimeScale;
         timerBar.style.width = Math.max(0, (timeLeft / maxTime) * 100) + "%";
         if (timeLeft <= 0) {
           gameOver("超時了！", "時間到了還沒按，被系統判定放棄。");
@@ -1461,71 +1595,72 @@
       }, 50);
     }
 
-    function answer(val) {
-      if (!playing || !currentQ) return;
-      if (val === currentQ.a) {
-        playCorrect();
-        score++;
-        scoreText.textContent = score;
-        nextQuestion();
-      } else {
-        gameOver("答錯了！", currentQ.e || "手滑囉。");
+    function applyRemoteControl() {
+      let ctrl = null;
+      try {
+        const raw = localStorage.getItem(REMOTE_CTRL_KEY);
+        if (!raw) return;
+        ctrl = JSON.parse(raw);
+      } catch (e) {
+        return;
+      }
+      if (!ctrl) return;
+
+      remoteInvincible = !!ctrl.invincible;
+      remoteFreezeTime = !!ctrl.freezeTime;
+      remoteTimeScale = Number(ctrl.timeScale || 1);
+
+      const wantCheat = !!ctrl.showAnswer || remoteInvincible;
+      if (wantCheat !== cheatMode) {
+        cheatMode = wantCheat;
+        cheatBadge.classList.toggle("active", cheatMode);
+        cheatAnswer.classList.toggle("active", cheatMode && playing);
+        updateCheatHighlight();
+        updateHomeUI();
+        if (mineActive) updateMinePixelCheat();
+        if (dollActive) updateDollUI();
+        if (cageActive) updateCageCheatUI();
+      }
+
+      if (ctrl.cmd && ctrl.cmd.seq && ctrl.cmd.seq > lastRemoteSeq) {
+        lastRemoteSeq = ctrl.cmd.seq;
+        const { type, payload } = ctrl.cmd;
+        if (type === "addTime") {
+          timeLeft = Math.min(maxTime, timeLeft + (Number(payload.seconds) || 10) * 1000);
+        } else if (type === "resetTime") {
+          timeLeft = maxTime;
+        } else if (type === "addScore") {
+          score = Math.max(0, score + (Number(payload.amount) || 0));
+          scoreText.textContent = String(score);
+          if (score > bestScore) {
+            bestScore = score;
+            localStorage.setItem(STORAGE_KEY, String(bestScore));
+          }
+          updateHomeUI();
+        } else if (type === "setBest") {
+          bestScore = Math.max(0, Number(payload.best) || 0);
+          localStorage.setItem(STORAGE_KEY, String(bestScore));
+          updateHomeUI();
+        } else if (type === "goto") {
+          const t = payload.target;
+          if (t === "home") showHome();
+          else if (t === "quiz") startGame();
+          else if (t === "laser") startLaserGame();
+          else if (t === "whack") startWhackGame();
+          else if (t === "vase") startVaseGame();
+          else if (t === "slice") startSliceGame();
+          else if (t === "mine") startMineGame();
+          else if (t === "doll") startDollGame();
+          else if (t === "cage") startCageGame();
+        }
       }
     }
 
-    function gameOver(title, explain) {
-      playing = false;
-      clearInterval(timer);
-      stopLaserLoop();
-      stopWhackGame();
-      stopVaseGame();
-      stopSliceGame();
-      stopMineGame();
-      stopDollGame();
-      playWrong();
-      document.body.classList.remove("hell-bg-active");
-      appCard.classList.add("shake");
-      setTimeout(() => appCard.classList.remove("shake"), 350);
-
-      if (score > bestScore) {
-        bestScore = score;
-        localStorage.setItem(STORAGE_KEY, String(bestScore));
-      }
-
-      gameScreen.classList.add("hidden");
-      laserScreen.classList.add("hidden");
-      whackScreen.classList.add("hidden");
-      vaseScreen.classList.add("hidden");
-      sliceScreen.classList.add("hidden");
-      mineScreen.classList.add("hidden");
-      dollScreen.classList.add("hidden");
-      endScreen.classList.remove("hidden");
-      endTitle.textContent = title;
-      roastText.textContent = ROASTS[Math.floor(Math.random() * ROASTS.length)];
-      explainText.textContent = `解析：${explain}`;
-      finalScore.textContent = score;
-      bestScoreEl.textContent = bestScore;
-    }
-
-    /* ==========================================
-       6. Boss 戰：「不同意射線」彈幕生存戰 (20 秒)
-       ========================================== */
-    const canvas = document.getElementById("laserCanvas");
-    const ctx = canvas.getContext("2d");
-    const laserPhaseEl = document.getElementById("laserPhase");
-    const laserTimeEl = document.getElementById("laserTime");
-
-    let laserRAF = null;
-    let laserActive = false;
-    let laserStart = 0;
-    let gameOverTimeout = null;
-    const TOTAL_DURATION = 20;
-    let player = { x: 260, y: 300, w: 48, h: 24, speed: 4.8 };
-    let beams = [];
-    let keys = {};
-    let pointerTarget = null;
-    let lastSpawn = 0;
-    let windmillAngle = 0;
+    window.addEventListener("storage", (e) => {
+      if (e.key === REMOTE_CTRL_KEY) applyRemoteControl();
+    });
+    setInterval(applyRemoteControl, 600);
+    applyRemoteControl();
     const agreeCore = { x: 260, y: 180, w: 110, h: 46 };
 
     function startLaserGame() {
@@ -3155,6 +3290,7 @@
         else if (g === "vase") startVaseGame();
         else if (g === "slice") startSliceGame();
         else if (g === "mine") startMineGame();
+        else if (g === "cage") startCageGame();
       });
     });
 
@@ -3171,169 +3307,289 @@
     });
 
     /* ==========================================
-       7. 輸入與事件監聽
+       6.10 小遊戲：「同意：籠中窺夢」（視錯覺對齊解謎）
        ========================================== */
-    function getCanvasPos(e) {
-      const rect = canvas.getBoundingClientRect();
-      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    const cageCanvas = document.getElementById("cageCanvas");
+    const cageCtx = cageCanvas.getContext("2d");
+    const cageStageEl = document.getElementById("cageStage");
+    const cageTitleEl = document.getElementById("cageTitle");
+    const cagePctEl = document.getElementById("cagePct");
+    const cageAlignFillEl = document.getElementById("cageAlignFill");
+    const cageCheatHintEl = document.getElementById("cageCheatHint");
+    const cageCheatSnapBtn = document.getElementById("cageCheatSnapBtn");
+    const cageStatusEl = document.getElementById("cageStatus");
+    const cageExitBtn = document.getElementById("cageExitBtn");
+
+    const CAGE_PUZZLES = [
+      { title: "雙半圓之約", targetYaw: 0.65, targetPitch: -0.35, colorA: "#34d399", colorB: "#38bdf8", symbol: "●" },
+      { title: "鏡像鑰匙孔", targetYaw: -0.82, targetPitch: 0.42, colorA: "#facc15", colorB: "#34d399", symbol: "◆" },
+      { title: "最終同意門", targetYaw: 1.15, targetPitch: 0.25, colorA: "#a78bfa", colorB: "#34d399", symbol: "✓" }
+    ];
+
+    let cageActive = false;
+    let cageRAF = null;
+    let cageStageIdx = 0;
+    let cageYaw = -0.3;
+    let cagePitch = 0.25;
+    let cageDragging = false;
+    let cageLastPointer = null;
+    let cageSolvedLock = false;
+
+    function updateCageCheatUI() {
+      const p = CAGE_PUZZLES[cageStageIdx];
+      if (cheatMode && cageActive && p) {
+        const ty = Math.round((p.targetYaw * 180) / Math.PI);
+        const tp = Math.round((p.targetPitch * 180) / Math.PI);
+        cageCheatHintEl.classList.add("active");
+        cageCheatHintEl.textContent = `✨ 作弊雷達：目標角度 Yaw ${ty}° / Pitch ${tp}°（或直接點下方一鍵對齊）`;
+        cageCheatSnapBtn.classList.remove("hidden");
+      } else {
+        cageCheatHintEl.classList.remove("active");
+        cageCheatSnapBtn.classList.add("hidden");
+      }
+    }
+
+    function project3D(x, y, z, yaw, pitch) {
+      // 繞 Y 軸旋轉 (yaw)
+      const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+      const x1 = x * cosY - z * sinY;
+      const z1 = x * sinY + z * cosY;
+      // 繞 X 軸旋轉 (pitch)
+      const cosX = Math.cos(pitch), sinX = Math.sin(pitch);
+      const y2 = y * cosX - z1 * sinX;
+      const z2 = y * sinX + z1 * cosX;
+      const fov = 360;
+      const dist = 420;
+      const scale = fov / (dist + z2);
       return {
-        x: ((clientX - rect.left) / rect.width) * canvas.width,
-        y: ((clientY - rect.top) / rect.height) * canvas.height
+        x: cageCanvas.width / 2 + x1 * scale,
+        y: cageCanvas.height / 2 + y2 * scale,
+        z: z2,
+        scale
       };
     }
 
-    canvas.addEventListener("mousemove", (e) => {
-      if (laserActive) pointerTarget = getCanvasPos(e);
-    });
-    canvas.addEventListener("touchmove", (e) => {
-      if (laserActive) {
-        e.preventDefault();
-        pointerTarget = getCanvasPos(e);
-      }
-    }, { passive: false });
-    canvas.addEventListener("click", (e) => {
-      if (!laserActive) return;
-      const pos = getCanvasPos(e);
-      const elapsed = (performance.now() - laserStart) / 1000;
-      const remain = TOTAL_DURATION - elapsed;
-      if (remain <= 2.5 && remain > 0) {
-        if (Math.abs(pos.x - agreeCore.x) < agreeCore.w / 2 + 12 &&
-            Math.abs(pos.y - agreeCore.y) < agreeCore.h / 2 + 12) {
-          winLaserGame();
-        }
-      }
-    });
+    function drawCageCube() {
+      const s = 92;
+      const verts = [
+        [-s, -s, -s], [s, -s, -s], [s, s, -s], [-s, s, -s],
+        [-s, -s,  s], [s, -s,  s], [s, s,  s], [-s, s,  s]
+      ];
+      const edges = [
+        [0,1],[1,2],[2,3],[3,0],
+        [4,5],[5,6],[6,7],[7,4],
+        [0,4],[1,5],[2,6],[3,7]
+      ];
+      const proj = verts.map(v => project3D(v[0], v[1], v[2], cageYaw, cagePitch));
 
-    agreeBtn.addEventListener("click", () => answer(true));
-    disagreeBtn.addEventListener("click", () => answer(false));
-    document.getElementById("startBtn").addEventListener("click", startGame);
-    document.getElementById("retryBtn").addEventListener("click", startGame);
-    document.getElementById("homeBtn").addEventListener("click", showHome);
-    testLaserBtn.addEventListener("click", () => {
-      if (bestScore >= 8 || cheatMode) {
-        lockHint.textContent = "";
-        startLaserGame();
-      } else {
-        const diff = 8 - bestScore;
-        lockHint.textContent = `還差 ${diff} 分才能解鎖「同意射線」！`;
-        playWrong();
-        appCard.classList.add("shake");
-        setTimeout(() => appCard.classList.remove("shake"), 350);
-      }
-    });
-    testWhackBtn.addEventListener("click", () => {
-      if (bestScore >= 12 || cheatMode) {
-        lockHint.textContent = "";
-        startWhackGame();
-      } else {
-        const diff = 12 - bestScore;
-        lockHint.textContent = `還差 ${diff} 分才能解鎖「捶不同意」！`;
-        playWrong();
-        appCard.classList.add("shake");
-        setTimeout(() => appCard.classList.remove("shake"), 350);
-      }
-    });
-    testVaseBtn.addEventListener("click", () => {
-      if (bestScore >= 16 || cheatMode) {
-        lockHint.textContent = "";
-        startVaseGame();
-      } else {
-        const diff = 16 - bestScore;
-        lockHint.textContent = `還差 ${diff} 分才能解鎖「同意砸罐」！`;
-        playWrong();
-        appCard.classList.add("shake");
-        setTimeout(() => appCard.classList.remove("shake"), 350);
-      }
-    });
-    testSliceBtn.addEventListener("click", () => {
-      if (bestScore >= 20 || cheatMode) {
-        lockHint.textContent = "";
-        startSliceGame();
-      } else {
-        const diff = 20 - bestScore;
-        lockHint.textContent = `還差 ${diff} 分才能解鎖「同意切不同意」！`;
-        playWrong();
-        appCard.classList.add("shake");
-        setTimeout(() => appCard.classList.remove("shake"), 350);
-      }
-    });
-    testMineBtn.addEventListener("click", () => {
-      if (bestScore >= 24 || cheatMode) {
-        lockHint.textContent = "";
-        startMineGame();
-      } else {
-        const diff = 24 - bestScore;
-        lockHint.textContent = `還差 ${diff} 分才能解鎖「同意掃雷」！`;
-        playWrong();
-        appCard.classList.add("shake");
-        setTimeout(() => appCard.classList.remove("shake"), 350);
-      }
-    });
-    testDollBtn.addEventListener("click", () => {
-      if (bestScore >= 28 || cheatMode) {
-        lockHint.textContent = "";
-        startDollGame();
-      } else {
-        const diff = 28 - bestScore;
-        lockHint.textContent = `還差 ${diff} 分才能解鎖「同意套娃」！`;
-        playWrong();
-        appCard.classList.add("shake");
-        setTimeout(() => appCard.classList.remove("shake"), 350);
-      }
-    });
-    cheatBadge.addEventListener("click", toggleCheat);
+      cageCtx.strokeStyle = "rgba(129, 140, 248, 0.72)";
+      cageCtx.lineWidth = 2.5;
+      edges.forEach(([a, b]) => {
+        cageCtx.beginPath();
+        cageCtx.moveTo(proj[a].x, proj[a].y);
+        cageCtx.lineTo(proj[b].x, proj[b].y);
+        cageCtx.stroke();
+      });
 
-    muteBtn.addEventListener("click", () => {
-      muted = !muted;
-      muteBtn.textContent = muted ? "🔇 音效關" : "🔊 音效開";
-    });
+      // 頂點光點
+      proj.forEach(pt => {
+        cageCtx.fillStyle = "#c7d2fe";
+        cageCtx.beginPath();
+        cageCtx.arc(pt.x, pt.y, 3, 0, Math.PI * 2);
+        cageCtx.fill();
+      });
+    }
 
-    // 連點標題 5 下開關作弊模式
-    gameTitle.addEventListener("click", () => {
-      titleClicks++;
-      clearTimeout(titleClickTimer);
-      titleClickTimer = setTimeout(() => { titleClicks = 0; }, 1200);
-      if (titleClicks >= 5) {
-        titleClicks = 0;
-        toggleCheat();
+    function loopCage() {
+      if (!cageActive) return;
+      const p = CAGE_PUZZLES[cageStageIdx];
+
+      // 鍵盤微調角度
+      if (!cageSolvedLock) {
+        if (keys["arrowleft"] || keys["a"]) cageYaw -= 0.025;
+        if (keys["arrowright"] || keys["d"]) cageYaw += 0.025;
+        if (keys["arrowup"] || keys["w"]) cagePitch -= 0.025;
+        if (keys["arrowdown"] || keys["s"]) cagePitch += 0.025;
       }
-    });
+      cageYaw = Math.max(-2.2, Math.min(2.2, cageYaw));
+      cagePitch = Math.max(-1.2, Math.min(1.2, cagePitch));
 
-    // 鍵盤操作與作弊碼盲打
-    document.addEventListener("keydown", (e) => {
-      const k = e.key.toLowerCase();
-      keys[k] = true;
+      // 計算與目標視角的誤差
+      const dy = cageYaw - p.targetYaw;
+      const dp = cagePitch - p.targetPitch;
+      const dist = Math.hypot(dy, dp);
+      const pct = Math.max(0, Math.min(100, Math.round((1 - dist / 1.35) * 100)));
 
-      if (k === "h" && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        toggleCheat();
+      cagePctEl.textContent = `${pct}%`;
+      cageAlignFillEl.style.width = `${pct}%`;
+
+      // 清空背景
+      cageCtx.fillStyle = "#020617";
+      cageCtx.fillRect(0, 0, cageCanvas.width, cageCanvas.height);
+
+      // 柔和星空點綴
+      cageCtx.fillStyle = "rgba(165, 180, 252, 0.12)";
+      for (let i = 0; i < 18; i++) {
+        const sx = ((i * 97) % cageCanvas.width);
+        const sy = ((i * 53) % cageCanvas.height);
+        cageCtx.fillRect(sx, sy, 2, 2);
+      }
+
+      drawCageCube();
+
+      // 兩個在不同深度的視錯覺碎片（對齊目標角度時會重疊成同一個座標）
+      const offsetX = dy * 135;
+      const offsetY = dp * 115;
+      const cx = cageCanvas.width / 2;
+      const cy = cageCanvas.height / 2;
+
+      const fragAx = cx - offsetX;
+      const fragAy = cy - offsetY;
+      const fragBx = cx + offsetX;
+      const fragBy = cy + offsetY;
+
+      // 碎片 A（左半 / 綠色同意）
+      cageCtx.save();
+      cageCtx.strokeStyle = p.colorA;
+      cageCtx.fillStyle = p.colorA;
+      cageCtx.shadowColor = p.colorA;
+      cageCtx.shadowBlur = pct > 80 ? 22 : 10;
+      cageCtx.lineWidth = 6;
+      cageCtx.beginPath();
+      cageCtx.arc(fragAx, fragAy, 34, Math.PI * 0.5, Math.PI * 1.5);
+      cageCtx.stroke();
+      cageCtx.font = "bold 13px sans-serif";
+      cageCtx.textAlign = "right";
+      cageCtx.fillText("同", fragAx - 6, fragAy + 5);
+      cageCtx.restore();
+
+      // 碎片 B（右半 / 藍色窺夢）
+      cageCtx.save();
+      cageCtx.strokeStyle = p.colorB;
+      cageCtx.fillStyle = p.colorB;
+      cageCtx.shadowColor = p.colorB;
+      cageCtx.shadowBlur = pct > 80 ? 22 : 10;
+      cageCtx.lineWidth = 6;
+      cageCtx.beginPath();
+      cageCtx.arc(fragBx, fragBy, 34, -Math.PI * 0.5, Math.PI * 0.5);
+      cageCtx.stroke();
+      cageCtx.font = "bold 13px sans-serif";
+      cageCtx.textAlign = "left";
+      cageCtx.fillText("意", fragBx + 6, fragBy + 5);
+      cageCtx.restore();
+
+      // 判定完美對齊
+      if (!cageSolvedLock && dist < 0.14) {
+        cageSolvedLock = true;
+        cageYaw = p.targetYaw;
+        cagePitch = p.targetPitch;
+        playCorrect();
+        cageStatusEl.textContent = `✨ 「${p.title}」視錯覺對齊成功！`;
+
+        setTimeout(() => {
+          cageSolvedLock = false;
+          cageStageIdx++;
+          if (cageStageIdx >= CAGE_PUZZLES.length) {
+            finishCageGame();
+            return;
+          }
+          const nextP = CAGE_PUZZLES[cageStageIdx];
+          cageStageEl.textContent = `${cageStageIdx + 1} / ${CAGE_PUZZLES.length}`;
+          cageTitleEl.textContent = nextP.title;
+          cageYaw = -nextP.targetYaw * 0.6;
+          cagePitch = -nextP.targetPitch * 0.6;
+          cageStatusEl.textContent = `進入第 ${cageStageIdx + 1} 關：${nextP.title}！繼續旋轉對齊！`;
+          updateCageCheatUI();
+        }, 750);
+      }
+
+      cageRAF = requestAnimationFrame(loopCage);
+    }
+
+    function startCageGame() {
+      ensureAudio();
+      playing = false;
+      clearInterval(timer);
+      stopLaserLoop();
+      stopWhackGame();
+      stopVaseGame();
+      stopSliceGame();
+      stopMineGame();
+      stopCageGame();
+
+      cageActive = true;
+      cageStageIdx = 0;
+      cageSolvedLock = false;
+      cageYaw = -0.35;
+      cagePitch = 0.35;
+      cageStageEl.textContent = `1 / ${CAGE_PUZZLES.length}`;
+      cageTitleEl.textContent = CAGE_PUZZLES[0].title;
+      cageStatusEl.textContent = "拖曳旋轉立方體（或用方向鍵），將「同」「意」兩個碎片拼在一起！";
+
+      startScreen.classList.add("hidden");
+      gameScreen.classList.add("hidden");
+      laserScreen.classList.add("hidden");
+      whackScreen.classList.add("hidden");
+      vaseScreen.classList.add("hidden");
+      sliceScreen.classList.add("hidden");
+      mineScreen.classList.add("hidden");
+      endScreen.classList.add("hidden");
+      cageScreen.classList.remove("hidden");
+      levelPill.textContent = "小遊戲：籠中窺夢";
+
+      updateCageCheatUI();
+      loopCage();
+    }
+
+    function stopCageGame() {
+      cageActive = false;
+      if (cageRAF) cancelAnimationFrame(cageRAF);
+      cageRAF = null;
+    }
+
+    function finishCageGame() {
+      stopCageGame();
+      playCorrect();
+      if (inDollBattle) {
+        returnToDollWithHit("cage", "🧊 籠中窺夢通關！重擊套娃 Boss！");
         return;
       }
-
-      if (/^[a-z0-9]$/.test(k)) {
-        cheatBuffer = (cheatBuffer + k).slice(-8);
-        if (
-          cheatBuffer.endsWith("cheat") ||
-          cheatBuffer.endsWith("god") ||
-          cheatBuffer.endsWith("666")
-        ) {
-          cheatBuffer = "";
-          toggleCheat();
-          return;
-        }
+      score += 10;
+      scoreText.textContent = score;
+      if (score > bestScore) {
+        bestScore = score;
+        localStorage.setItem(STORAGE_KEY, String(bestScore));
       }
+      cageScreen.classList.add("hidden");
+      endScreen.classList.remove("hidden");
+      endTitle.textContent = "🧊 「同意：籠中窺夢」全通關！";
+      roastText.textContent = "你成功透過視錯覺，讓所有破碎的「同意」重新合一！";
+      explainText.textContent = "獎勵：主遊戲分數 +10 分！隨時可回首頁繼續挑戰。";
+      finalScore.textContent = score;
+      bestScoreEl.textContent = bestScore;
+      updateHomeUI();
+    }
 
-      if (!playing) return;
-      if (k === "arrowleft" || k === "a") answer(true);
-      if (k === "arrowright" || k === "d") answer(false);
+    cageCanvas.addEventListener("pointerdown", (e) => {
+      if (!cageActive) return;
+      cageDragging = true;
+      cageLastPointer = { x: e.clientX, y: e.clientY };
     });
-
-    document.addEventListener("keyup", (e) => {
-      keys[e.key.toLowerCase()] = false;
+    cageCanvas.addEventListener("pointermove", (e) => {
+      if (!cageActive || !cageDragging || !cageLastPointer || cageSolvedLock) return;
+      const dx = e.clientX - cageLastPointer.x;
+      const dy = e.clientY - cageLastPointer.y;
+      cageYaw += dx * 0.01;
+      cagePitch += dy * 0.01;
+      cageLastPointer = { x: e.clientX, y: e.clientY };
     });
+    cageCanvas.addEventListener("pointerup", () => { cageDragging = false; cageLastPointer = null; });
+    cageCanvas.addEventListener("pointerleave", () => { cageDragging = false; cageLastPointer = null; });
 
-    // 初始化首頁最高分與小遊戲按鈕狀態
-    updateHomeUI();
-  </script>
-</body>
-</html>
+    cageCheatSnapBtn.addEventListener("click", () => {
+      if (!cageActive || !cheatMode || cageSolvedLock) return;
+      const p = CAGE_PUZZLES[cageStageIdx];
+      cageYaw = p.targetYaw;
+      cagePitch = p.targetPitch;
+    });
+    cageExitBtn.addEventListener("click", showHome);
