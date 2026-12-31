@@ -3593,6 +3593,147 @@
       cagePitch = p.targetPitch;
     });
     cageExitBtn.addEventListener("click", showHome);
+
+    /* ==========================================
+       7. 基礎事件綁定與缺漏變數補齊（確保整份腳本完整可執行）
+       ========================================== */
+    const canvas = document.getElementById("laserCanvas");
+    const ctx = canvas.getContext("2d");
+    const laserPhaseEl = document.getElementById("laserPhase");
+    const laserTimeEl = document.getElementById("laserTime");
+    const TOTAL_DURATION = 20;
+    let laserActive = false;
+    let laserRAF = null;
+    let gameOverTimeout = null;
+    let player = { x: 260, y: 305, w: 48, h: 24, speed: 4.8 };
+    let beams = [];
+    let windmillAngle = 0;
+    let lastSpawn = 0;
+    let laserStart = 0;
+    let pointerTarget = null;
+    const keys = {};
+
+    window.addEventListener("keydown", (e) => {
+      keys[e.key.toLowerCase()] = true;
+      if (e.key.toLowerCase() === "h") {
+        toggleCheat();
+      }
+    });
+    window.addEventListener("keyup", (e) => {
+      keys[e.key.toLowerCase()] = false;
+    });
+
+    canvas.addEventListener("pointerdown", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      pointerTarget = {
+        x: ((e.clientX - rect.left) / rect.width) * canvas.width,
+        y: ((e.clientY - rect.top) / rect.height) * canvas.height
+      };
+    });
+    canvas.addEventListener("pointermove", (e) => {
+      if (!pointerTarget) return;
+      const rect = canvas.getBoundingClientRect();
+      pointerTarget = {
+        x: ((e.clientX - rect.left) / rect.width) * canvas.width,
+        y: ((e.clientY - rect.top) / rect.height) * canvas.height
+      };
+    });
+    canvas.addEventListener("pointerup", () => { pointerTarget = null; });
+
+    function answer(choice) {
+      if (!playing || !currentQ) return;
+      clearInterval(timer);
+      if (choice === currentQ.a) {
+        playCorrect();
+        score++;
+        scoreText.textContent = String(score);
+        if (score > bestScore) {
+          bestScore = score;
+          localStorage.setItem(STORAGE_KEY, String(bestScore));
+        }
+        nextQuestion();
+      } else {
+        if (cheatMode || remoteInvincible) {
+          beep(300, 0.08, "triangle");
+          nextQuestion();
+          return;
+        }
+        gameOver("答錯了！", currentQ.e);
+      }
+    }
+
+    function gameOver(title, explain) {
+      playing = false;
+      clearInterval(timer);
+      stopLaserLoop();
+      stopWhackGame();
+      stopVaseGame();
+      stopSliceGame();
+      stopMineGame();
+      stopDollGame();
+      stopCageGame();
+      playWrong();
+      document.body.classList.remove("hell-bg-active");
+      appCard.classList.add("shake");
+      setTimeout(() => appCard.classList.remove("shake"), 350);
+
+      if (score > bestScore) {
+        bestScore = score;
+        localStorage.setItem(STORAGE_KEY, String(bestScore));
+      }
+
+      gameScreen.classList.add("hidden");
+      laserScreen.classList.add("hidden");
+      whackScreen.classList.add("hidden");
+      vaseScreen.classList.add("hidden");
+      sliceScreen.classList.add("hidden");
+      mineScreen.classList.add("hidden");
+      dollScreen.classList.add("hidden");
+      cageScreen.classList.add("hidden");
+      endScreen.classList.remove("hidden");
+
+      endTitle.textContent = title;
+      roastText.textContent = ROASTS[Math.floor(Math.random() * ROASTS.length)];
+      explainText.textContent = explain;
+      finalScore.textContent = String(score);
+      bestScoreEl.textContent = String(bestScore);
+      updateHomeUI();
+    }
+
+    // 頂部與首頁按鈕綁定
+    muteBtn.addEventListener("click", () => {
+      muted = !muted;
+      muteBtn.textContent = muted ? "🔇 音效關" : "🔊 音效開";
+    });
+    cheatBadge.addEventListener("click", toggleCheat);
+    gameTitle.addEventListener("click", () => {
+      titleClicks++;
+      if (titleClickTimer) clearTimeout(titleClickTimer);
+      if (titleClicks >= 5) {
+        titleClicks = 0;
+        toggleCheat();
+      } else {
+        titleClickTimer = setTimeout(() => { titleClicks = 0; }, 1200);
+      }
+    });
+
+    document.getElementById("startBtn").addEventListener("click", startGame);
+    document.getElementById("retryBtn").addEventListener("click", startGame);
+    document.getElementById("homeBtn").addEventListener("click", showHome);
+    agreeBtn.addEventListener("click", () => answer(true));
+    disagreeBtn.addEventListener("click", () => answer(false));
+
+    testLaserBtn.addEventListener("click", () => (bestScore >= 8 || cheatMode) ? startLaserGame() : (lockHint.textContent = "最高分需達 8 分（或按 H 開作弊模式）"));
+    testWhackBtn.addEventListener("click", () => (bestScore >= 12 || cheatMode) ? startWhackGame() : (lockHint.textContent = "最高分需達 12 分（或按 H 開作弊模式）"));
+    testVaseBtn.addEventListener("click", () => (bestScore >= 16 || cheatMode) ? startVaseGame() : (lockHint.textContent = "最高分需達 16 分（或按 H 開作弊模式）"));
+    testSliceBtn.addEventListener("click", () => (bestScore >= 20 || cheatMode) ? startSliceGame() : (lockHint.textContent = "最高分需達 20 分（或按 H 開作弊模式）"));
+    testMineBtn.addEventListener("click", () => (bestScore >= 24 || cheatMode) ? startMineGame() : (lockHint.textContent = "最高分需達 24 分（或按 H 開作弊模式）"));
+    testDollBtn.addEventListener("click", () => (bestScore >= 28 || cheatMode) ? startDollGame() : (lockHint.textContent = "最高分需達 28 分（或按 H 開作弊模式）"));
+    testCageBtn.addEventListener("click", () => (bestScore >= 32 || cheatMode) ? startCageGame() : (lockHint.textContent = "最高分需達 32 分（或按 H 開作弊模式）"));
+
+    // 初始化首頁與 PIN 碼顯示
+    if (remotePinText) remotePinText.textContent = remotePin;
+    updateHomeUI();
   </script>
 </body>
 </html>
