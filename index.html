@@ -1296,14 +1296,29 @@
     const STORAGE_KEY = "agreeee_hell_best";
     const REMOTE_PIN_KEY = "agreeee_remote_pin";
     const REMOTE_CTRL_KEY = "agreeee_remote_ctrl";
+    function safeGetStorage(key, fallback = null) {
+      try {
+        const val = localStorage.getItem(key);
+        return val === null ? fallback : val;
+      } catch (e) {
+        return fallback;
+      }
+    }
+    function safeSetStorage(key, val) {
+      try {
+        localStorage.setItem(key, val);
+      } catch (e) {
+        // 預覽 iframe 可能限制 localStorage，安全忽略以免中斷遊戲
+      }
+    }
     let remotePin = String(Math.floor(100000 + Math.random() * 900000));
-    localStorage.setItem(REMOTE_PIN_KEY, remotePin);
+    safeSetStorage(REMOTE_PIN_KEY, remotePin);
     let lastRemoteSeq = 0;
     let remoteInvincible = false;
     let remoteFreezeTime = false;
     let remoteTimeScale = 1;
     let score = 0;
-    let bestScore = Number(localStorage.getItem(STORAGE_KEY) || 0);
+    let bestScore = Number(safeGetStorage(STORAGE_KEY, 0));
     let currentQ = null;
     let timer = null;
     let timeLeft = 10000;
@@ -1598,7 +1613,7 @@
     function applyRemoteControl() {
       let ctrl = null;
       try {
-        const raw = localStorage.getItem(REMOTE_CTRL_KEY);
+        const raw = safeGetStorage(REMOTE_CTRL_KEY, null);
         if (!raw) return;
         ctrl = JSON.parse(raw);
       } catch (e) {
@@ -1634,12 +1649,12 @@
           scoreText.textContent = String(score);
           if (score > bestScore) {
             bestScore = score;
-            localStorage.setItem(STORAGE_KEY, String(bestScore));
+            safeSetStorage(STORAGE_KEY, String(bestScore));
           }
           updateHomeUI();
         } else if (type === "setBest") {
           bestScore = Math.max(0, Number(payload.best) || 0);
-          localStorage.setItem(STORAGE_KEY, String(bestScore));
+          safeSetStorage(STORAGE_KEY, String(bestScore));
           updateHomeUI();
         } else if (type === "goto") {
           const t = payload.target;
@@ -1656,9 +1671,6 @@
       }
     }
 
-    window.addEventListener("storage", (e) => {
-      if (e.key === REMOTE_CTRL_KEY) applyRemoteControl();
-    });
     const agreeCore = { x: 260, y: 180, w: 110, h: 46 };
 
     function startLaserGame() {
@@ -3733,6 +3745,9 @@
     if (remotePinText) remotePinText.textContent = remotePin;
     updateHomeUI();
     try {
+      window.addEventListener("storage", (e) => {
+        if (e.key === REMOTE_CTRL_KEY) applyRemoteControl();
+      });
       setInterval(applyRemoteControl, 600);
       applyRemoteControl();
     } catch (e) {}
