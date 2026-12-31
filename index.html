@@ -1659,8 +1659,6 @@
     window.addEventListener("storage", (e) => {
       if (e.key === REMOTE_CTRL_KEY) applyRemoteControl();
     });
-    setInterval(applyRemoteControl, 600);
-    applyRemoteControl();
     const agreeCore = { x: 260, y: 180, w: 110, h: 46 };
 
     function startLaserGame() {
@@ -3734,6 +3732,10 @@
     // 初始化首頁與 PIN 碼顯示
     if (remotePinText) remotePinText.textContent = remotePin;
     updateHomeUI();
+    try {
+      setInterval(applyRemoteControl, 600);
+      applyRemoteControl();
+    } catch (e) {}
   </script>
 </body>
 </html>
