@@ -300,7 +300,7 @@
           setBadge("⚠️ 連線逾時", "border-rose-400/50 bg-rose-500/15 text-rose-300");
           statusLog.textContent = "連線逾時：請確認對方已打開遊戲且網路暢通，或點「重試連線」";
         }
-      }, 8000);
+      }, 15000);
 
       try {
         ctrlPeer = new Peer({
@@ -330,13 +330,26 @@
         });
 
         ctrlPeer.on("open", () => {
-          remoteConn = ctrlPeer.connect(`agreeee-${pin}`, { reliable: true });
+          remoteConn = ctrlPeer.connect(`agreeee-${pin}`, { serialization: "json" });
 
-          remoteConn.on("open", () => {
-            if (connTimeout) clearTimeout(connTimeout);
+          const markConnected = () => {
+            if (connTimeout) {
+              clearTimeout(connTimeout);
+              connTimeout = null;
+            }
             setBadge("🌐 遠端已連線", "border-emerald-400/60 bg-emerald-500/20 text-emerald-300");
             statusLog.textContent = `已成功連上遊戲 (${pin})，點擊按鈕即可即時控制！`;
+          };
+
+          remoteConn.on("open", () => {
+            markConnected();
             broadcastState(null);
+          });
+
+          remoteConn.on("data", (data) => {
+            if (data && data.ack) {
+              markConnected();
+            }
           });
 
           remoteConn.on("close", () => {
