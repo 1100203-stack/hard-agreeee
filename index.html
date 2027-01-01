@@ -3,3816 +3,435 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Agreeee! 坑人地獄版（含不同意射線與風車 Boss 戰）</title>
-  <!-- 引入 Google Fonts: Noto Sans TC -->
+  <title>Agreeee! 遠端控制面板</title>
+  <!-- 引入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 引入 PeerJS (WebRTC 跨裝置即時連線) -->
+  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+  <!-- 引入 Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
-  <!-- 引入 PeerJS 支援跨裝置遠端控制 -->
-  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-
   <style>
-    /* ==========================================
-       全域樣式與暗黑霓虹色票
-       ========================================== */
-    :root {
-      --bg: #060913;
-      --card: rgba(15, 23, 42, 0.94);
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --agree: #10b981;
-      --disagree: #ef4444;
-      --gold: #facc15;
-    }
-
     * {
       box-sizing: border-box;
       user-select: none;
       -webkit-user-select: none;
     }
-
     body {
-      margin: 0;
-      min-height: 100vh;
-      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
-      background-color: var(--bg);
+      font-family: "Noto Sans TC", system-ui, sans-serif;
+      background-color: #0b0f19;
       background-image:
-        radial-gradient(circle at 18% 12%, rgba(16, 185, 129, 0.14) 0%, transparent 42%),
-        radial-gradient(circle at 82% 88%, rgba(244, 63, 94, 0.14) 0%, transparent 42%),
-        linear-gradient(rgba(148, 163, 184, 0.04) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
-      background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
-      color: var(--text);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      overflow-x: hidden;
-      touch-action: manipulation;
+        radial-gradient(circle at 15% 15%, rgba(16, 185, 129, 0.12) 0%, transparent 45%),
+        radial-gradient(circle at 85% 85%, rgba(56, 189, 248, 0.1) 0%, transparent 45%);
+      color: #f8fafc;
+      min-height: 100vh;
+      margin: 0;
     }
-
-    /* Lv.4 煉獄模式背景紅紫閃爍 */
-    @keyframes hellBg {
-      0%, 100% { background-color: #060913; }
-      50% { background-color: #29071f; }
-    }
-    .hell-bg-active {
-      background-image: none !important;
-      animation: hellBg 0.9s ease-in-out infinite;
-    }
-
-    /* 答錯 / 超時畫面震動 */
-    @keyframes shake {
-      0%, 100% { transform: translateX(0); }
-      20% { transform: translateX(-8px) rotate(-1deg); }
-      40% { transform: translateX(8px) rotate(1deg); }
-      60% { transform: translateX(-6px); }
-      80% { transform: translateX(6px); }
-    }
-    .shake {
-      animation: shake 0.35s ease;
-    }
-
-    /* 作弊模式：正確按鈕金色呼吸發光外框 */
-    @keyframes cheatGlowPulse {
-      0%, 100% {
-        box-shadow: 0 0 0 3px #facc15, 0 0 20px rgba(250, 204, 21, 0.85), 0 6px 0 rgba(0, 0, 0, 0.45);
-      }
-      50% {
-        box-shadow: 0 0 0 5px #34d399, 0 0 34px rgba(250, 204, 21, 1), 0 6px 0 rgba(0, 0, 0, 0.45);
-      }
-    }
-    .cheat-highlight-btn {
-      animation: cheatGlowPulse 0.85s ease-in-out infinite !important;
-      border-color: #fef08a !important;
-    }
-
-    /* 主卡片容器 */
-    .app {
-      width: 100%;
-      max-width: 580px;
-      background: var(--card);
-      border: 1px solid rgba(148, 163, 184, 0.25);
-      border-radius: 24px;
-      padding: 24px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7), 0 0 40px rgba(99, 102, 241, 0.12);
-      text-align: center;
+    .glass-card {
+      background: rgba(15, 23, 42, 0.88);
       backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.5);
     }
-
-    /* 頂部資訊列 */
-    .topbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 14px;
-      font-size: 13px;
-      color: var(--muted);
-      flex-wrap: wrap;
+    .ctrl-btn {
+      transition: transform 0.1s ease, filter 0.15s ease, box-shadow 0.15s ease;
     }
-
-    .topbar-left {
-      display: flex;
-      gap: 6px;
-      align-items: center;
-      flex-wrap: wrap;
-    }
-
-    .pill {
-      padding: 5px 11px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.07);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      font-weight: 700;
-      color: #e2e8f0;
-    }
-
-    .cheat-badge {
-      display: none;
-      background: rgba(250, 204, 21, 0.18);
-      color: #fde047;
-      border: 1.5px solid #facc15;
-      padding: 5px 11px;
-      border-radius: 999px;
-      font-weight: 900;
-      font-size: 12px;
-      cursor: pointer;
-      box-shadow: 0 0 14px rgba(250, 204, 21, 0.35);
-      transition: transform 0.12s ease;
-    }
-    .cheat-badge:hover {
-      background: rgba(250, 204, 21, 0.28);
-    }
-    .cheat-badge:active {
+    .ctrl-btn:active {
       transform: scale(0.95);
     }
-    .cheat-badge.active {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-    }
-
-    .mute-btn {
-      background: rgba(255, 255, 255, 0.07);
-      color: var(--text);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      border-radius: 999px;
-      padding: 6px 12px;
-      cursor: pointer;
-      font-size: 13px;
-      font-weight: 700;
-      transition: background 0.15s ease;
-    }
-    .mute-btn:hover {
-      background: rgba(255, 255, 255, 0.14);
-    }
-
-    /* 警告與標題 */
-    .warning {
-      display: inline-block;
-      padding: 4px 12px;
-      border-radius: 999px;
-      background: rgba(244, 63, 94, 0.14);
-      border: 1px solid rgba(244, 63, 94, 0.38);
-      font-size: 12px;
-      font-weight: 700;
-      color: #fda4af;
-      margin-bottom: 8px;
-    }
-
-    h1 {
-      margin: 4px 0 10px;
-      font-size: clamp(26px, 6vw, 34px);
-      font-weight: 900;
-      letter-spacing: -0.5px;
-      background: linear-gradient(90deg, #34d399, #a78bfa, #fb7185);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      cursor: pointer;
-    }
-
-    .subtitle {
-      font-size: 14px;
-      color: var(--muted);
-      margin: 0 0 18px;
-      line-height: 1.65;
-    }
-
-    /* 倒數條 */
-    .timer-wrap {
-      width: 100%;
-      height: 11px;
-      background: #1e293b;
-      border-radius: 999px;
-      overflow: hidden;
-      margin-bottom: 16px;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-    }
-    .timer-bar {
-      height: 100%;
-      width: 100%;
-      background: linear-gradient(90deg, #10b981, #facc15, #f43f5e);
-      transition: width 0.06s linear;
-    }
-
-    /* 題目區 */
-    .stage-box {
-      min-height: 128px;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      background: rgba(2, 6, 23, 0.72);
-      border: 1px solid rgba(148, 163, 184, 0.2);
-      border-radius: 18px;
-      padding: 20px 18px;
-      margin-bottom: 18px;
-    }
-
-    .question {
-      font-size: clamp(19px, 4.5vw, 23px);
-      font-weight: 900;
-      line-height: 1.45;
-      margin: 0;
-      color: #f8fafc;
-    }
-
-    .cheat-answer {
-      display: none;
-      margin-top: 12px;
-      padding: 5px 14px;
-      border-radius: 10px;
-      background: rgba(250, 204, 21, 0.16);
-      border: 1px solid rgba(250, 204, 21, 0.65);
-      font-size: 13px;
-      font-weight: 900;
-      color: #fde047;
-      box-shadow: 0 0 14px rgba(250, 204, 21, 0.25);
-    }
-    .cheat-answer.active {
-      display: inline-block;
-    }
-
-    /* 作答按鈕區 */
-    .btn-area {
-      display: flex;
-      gap: 14px;
-      justify-content: center;
-      min-height: 82px;
-      align-items: stretch;
-    }
-
-    .choice-btn {
-      flex: 1;
-      padding: 18px 12px;
-      font-size: 20px;
-      font-weight: 900;
-      color: #fff;
-      border: 2px solid transparent;
-      border-radius: 16px;
-      cursor: pointer;
-      box-shadow: 0 6px 0 rgba(0, 0, 0, 0.45);
-      transition: transform 0.1s ease, filter 0.15s ease;
-    }
-    .choice-btn:hover {
-      filter: brightness(1.08);
-    }
-    .choice-btn:active {
-      transform: translateY(4px) scale(0.98);
-      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
-    }
-
-    .btn-green {
-      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-      border-color: #34d399;
-    }
-    .btn-red {
-      background: linear-gradient(135deg, #f43f5e 0%, #e11d48 100%);
-      border-color: #fb7185;
-    }
-
-    /* 主按鈕與試玩按鈕 */
-    .primary-btn {
-      width: 100%;
-      padding: 15px;
-      font-size: 18px;
-      font-weight: 900;
-      border: none;
-      border-radius: 14px;
-      cursor: pointer;
-      background: linear-gradient(90deg, #6366f1, #ec4899);
-      color: #fff;
-      box-shadow: 0 8px 24px rgba(99, 102, 241, 0.35);
-      transition: transform 0.12s ease, filter 0.15s ease;
-    }
-    .primary-btn:hover {
-      filter: brightness(1.1);
-    }
-    .primary-btn:active {
-      transform: scale(0.98);
-    }
-
-    .sub-btn {
-      margin-top: 10px;
-      width: 100%;
-      padding: 12px;
-      font-size: 14px;
-      font-weight: 800;
-      border: 1.5px solid #f43f5e;
-      border-radius: 12px;
-      cursor: pointer;
-      background: rgba(244, 63, 94, 0.14);
-      color: #fda4af;
-      transition: background 0.15s ease;
-    }
-    .sub-btn:hover {
-      background: rgba(244, 63, 94, 0.24);
-    }
-
-    /* 小遊戲解鎖按鈕狀態：鎖定 vs 已解鎖發光 */
-    .minigame-btn-locked {
-      margin-top: 10px;
-      width: 100%;
-      padding: 13px 12px;
-      font-size: 14px;
-      font-weight: 800;
-      border: 1.5px solid #475569;
-      border-radius: 12px;
-      cursor: not-allowed;
-      background: rgba(30, 41, 59, 0.72);
-      color: #94a3b8;
-      transition: transform 0.12s ease;
-    }
-    .minigame-btn-unlocked {
-      margin-top: 10px;
-      width: 100%;
-      padding: 13px 12px;
-      font-size: 14px;
-      font-weight: 900;
-      border: 1.5px solid #f472b6;
-      border-radius: 12px;
-      cursor: pointer;
-      background: linear-gradient(90deg, #be123c 0%, #9333ea 100%);
-      color: #fff;
-      box-shadow: 0 0 20px rgba(244, 63, 94, 0.45), 0 4px 0 rgba(0, 0, 0, 0.4);
-      transition: transform 0.12s ease, filter 0.15s ease;
-    }
-    .minigame-btn-unlocked:hover {
-      filter: brightness(1.1);
-    }
-    .minigame-btn-unlocked:active {
-      transform: translateY(2px) scale(0.99);
-    }
-
-    .lock-hint {
-      margin-top: 8px;
-      font-size: 12px;
-      font-weight: 700;
-      color: #fca5a5;
-      min-height: 18px;
-    }
-    .home-best {
-      margin: 0 0 14px;
-      font-size: 14px;
-      font-weight: 700;
-      color: #fde047;
-    }
-    .explain {
-      margin-top: 10px;
-      font-size: 14px;
-      color: #e2e8f0;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      padding: 12px 14px;
-      border-radius: 12px;
-      line-height: 1.55;
-    }
-
-    .score-summary {
-      font-size: 14px;
-      color: var(--muted);
-      margin: 16px 0;
-    }
-
-    /* Boss 戰畫布區 */
-    .laser-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 10px;
-      font-size: 14px;
-      font-weight: 800;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .laser-canvas-wrap {
-      position: relative;
-      width: 100%;
-      border-radius: 16px;
-      overflow: hidden;
-      border: 2px solid #ef4444;
-      box-shadow: 0 0 28px rgba(239, 68, 68, 0.4);
-      background: #020617;
-    }
-    canvas {
-      display: block;
-      width: 100%;
-      height: auto;
-      touch-action: none;
-    }
-    .laser-tip {
-      font-size: 12px;
-      color: #94a3b8;
-      margin-top: 10px;
-      line-height: 1.5;
-    }
-
-    .hidden {
-      display: none !important;
-    }
-
-    /* ==========================================
-       🔨 捶不同意（打地鼠地獄版）樣式
-       ========================================== */
-    .whack-btn-unlocked {
-      margin-top: 10px;
-      width: 100%;
-      padding: 13px 12px;
-      font-size: 14px;
-      font-weight: 900;
-      border: 1.5px solid #fbbf24;
-      border-radius: 12px;
-      cursor: pointer;
-      background: linear-gradient(90deg, #d97706 0%, #dc2626 100%);
-      color: #fff;
-      box-shadow: 0 0 20px rgba(251, 191, 36, 0.35), 0 4px 0 rgba(0, 0, 0, 0.4);
-      transition: transform 0.12s ease, filter 0.15s ease;
-    }
-    .whack-btn-unlocked:hover {
-      filter: brightness(1.1);
-    }
-    .whack-btn-unlocked:active {
-      transform: translateY(2px) scale(0.99);
-    }
-
-    .whack-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 12px;
-      font-size: 14px;
-      font-weight: 800;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .whack-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 12px;
-      margin: 10px 0 12px;
-    }
-
-    .whack-hole {
-      aspect-ratio: 1 / 1;
-      background: radial-gradient(circle at 50% 65%, #020617 55%, #1e293b 100%);
-      border: 2px solid rgba(148, 163, 184, 0.25);
-      border-radius: 18px;
-      position: relative;
-      overflow: hidden;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      box-shadow: inset 0 8px 18px rgba(0, 0, 0, 0.75);
-      transition: transform 0.08s ease;
-    }
-    .whack-hole:active {
-      transform: scale(0.94);
-    }
-
-    .mole {
-      width: 82%;
-      height: 76%;
-      border-radius: 14px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      font-weight: 900;
-      font-size: 16px;
-      color: #fff;
-      box-shadow: 0 5px 0 rgba(0, 0, 0, 0.45);
-      transform: translateY(115%);
-      opacity: 0;
-      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.12s ease;
-      pointer-events: none;
-      text-align: center;
-      padding: 4px;
-      line-height: 1.15;
-    }
-    .mole.up {
-      transform: translateY(0%);
-      opacity: 1;
-    }
-    .mole-disagree {
-      background: linear-gradient(135deg, #f43f5e, #be123c);
-      border: 2px solid #fda4af;
-    }
-    .mole-agree {
-      background: linear-gradient(135deg, #10b981, #047857);
-      border: 2px solid #6ee7b7;
-    }
-    .mole-chameleon-fake {
-      background: linear-gradient(135deg, #10b981, #059669);
-      border: 2px dashed #fde047;
-    }
-    .mole-chameleon-real {
-      background: linear-gradient(135deg, #e11d48, #9333ea);
-      border: 2px solid #f472b6;
-    }
-    .mole-gold {
-      background: linear-gradient(135deg, #facc15, #d97706);
-      border: 2px solid #fef08a;
-      color: #422006;
-      box-shadow: 0 0 18px rgba(250, 204, 21, 0.65), 0 5px 0 rgba(120, 53, 15, 0.7);
-    }
-    .mole-cheat-warn {
-      outline: 3px solid #facc15;
-      box-shadow: 0 0 16px #facc15;
-    }
-    .mole-sub {
-      font-size: 11px;
-      font-weight: 800;
-      margin-top: 2px;
-      opacity: 0.9;
-    }
-    .whack-status {
-      min-height: 22px;
-      font-size: 13px;
-      font-weight: 800;
-      color: #fde047;
-      margin-top: 4px;
-    }
-
-    /* ==========================================
-       🏺 同意砸罐（無盡墓碑版）樣式
-       ========================================== */
-    .vase-btn-unlocked {
-      margin-top: 10px;
-      width: 100%;
-      padding: 13px 12px;
-      font-size: 14px;
-      font-weight: 900;
-      border: 1.5px solid #38bdf8;
-      border-radius: 12px;
-      cursor: pointer;
-      background: linear-gradient(90deg, #0284c7 0%, #4f46e5 100%);
-      color: #fff;
-      box-shadow: 0 0 20px rgba(56, 189, 248, 0.35), 0 4px 0 rgba(0, 0, 0, 0.4);
-      transition: transform 0.12s ease, filter 0.15s ease;
-    }
-    .vase-btn-unlocked:hover {
-      filter: brightness(1.1);
-    }
-    .vase-btn-unlocked:active {
-      transform: translateY(2px) scale(0.99);
-    }
-
-    .vase-hud {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-      font-size: 13px;
-      font-weight: 800;
-      margin-bottom: 10px;
-      background: rgba(2, 6, 23, 0.65);
-      padding: 8px 12px;
-      border-radius: 12px;
-      border: 1px solid rgba(148, 163, 184, 0.2);
-    }
-
-    .vase-board {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      margin-bottom: 10px;
-    }
-
-    .vase-row {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr) 74px;
-      gap: 8px;
-      align-items: center;
-    }
-
-    .vase-cell {
-      aspect-ratio: 1 / 1;
-      border-radius: 14px;
-      border: 2px solid rgba(148, 163, 184, 0.25);
-      background: radial-gradient(circle at 50% 35%, #1e293b 0%, #0f172a 100%);
-      color: #f8fafc;
-      font-weight: 900;
-      font-size: 13px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      transition: transform 0.08s ease, filter 0.12s ease;
-      padding: 4px;
-      line-height: 1.15;
-    }
-    .vase-cell:active {
-      transform: scale(0.92);
-    }
-    .vase-cell.is-jar {
-      background: linear-gradient(145deg, #b45309, #78350f);
-      border-color: #fbbf24;
-      box-shadow: 0 4px 0 #451a03;
-    }
-    .vase-cell.is-agree {
-      background: linear-gradient(145deg, #10b981, #047857);
-      border-color: #6ee7b7;
-      box-shadow: 0 0 12px rgba(16, 185, 129, 0.45);
-    }
-    .vase-cell.is-disagree {
-      background: linear-gradient(145deg, #e11d48, #9f1239);
-      border-color: #fda4af;
-      box-shadow: 0 0 12px rgba(244, 63, 94, 0.45);
-    }
-    .vase-cell.is-empty {
-      background: rgba(15, 23, 42, 0.45);
-      border-style: dashed;
-      border-color: rgba(148, 163, 184, 0.18);
-      cursor: default;
-    }
-    .vase-emoji {
-      font-size: 20px;
-      margin-bottom: 2px;
-    }
-    .vase-sub {
-      font-size: 10px;
-      opacity: 0.92;
-    }
-
-    .tombstone {
-      height: 100%;
-      min-height: 58px;
-      border-radius: 14px 14px 8px 8px;
-      background: linear-gradient(180deg, #475569 0%, #1e293b 100%);
-      border: 2px solid #64748b;
-      color: #cbd5e1;
-      font-size: 11px;
-      font-weight: 800;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: 4px;
-    }
-    .tombstone.active {
-      background: linear-gradient(180deg, #7e22ce 0%, #4c1d95 100%);
-      border-color: #e879f9;
-      color: #fff;
-      box-shadow: 0 0 16px rgba(232, 121, 249, 0.65);
-    }
-
-    .vase-actions {
-      display: flex;
-      gap: 8px;
-      margin-bottom: 8px;
-    }
-    .vase-shop-btn {
-      flex: 1;
-      padding: 9px 8px;
-      font-size: 12px;
-      font-weight: 800;
-      border-radius: 10px;
-      border: 1px solid #facc15;
-      background: rgba(250, 204, 21, 0.14);
-      color: #fde047;
-      cursor: pointer;
-    }
-    .vase-shop-btn:active {
-      transform: scale(0.96);
-    }
-    .vase-status {
-      min-height: 22px;
-      font-size: 13px;
-      font-weight: 800;
-      color: #7dd3fc;
-      margin-bottom: 4px;
-    }
-
-    /* ==========================================
-       ✂️ 同意切不同意（忍者切水果地獄版）樣式
-       ========================================== */
-    .slice-btn-unlocked {
-      margin-top: 10px;
-      width: 100%;
-      padding: 13px 12px;
-      font-size: 14px;
-      font-weight: 900;
-      border: 1.5px solid #a855f7;
-      border-radius: 12px;
-      cursor: pointer;
-      background: linear-gradient(90deg, #9333ea 0%, #e11d48 100%);
-      color: #fff;
-      box-shadow: 0 0 20px rgba(168, 85, 247, 0.38), 0 4px 0 rgba(0, 0, 0, 0.4);
-      transition: transform 0.12s ease, filter 0.15s ease;
-    }
-    .slice-btn-unlocked:hover {
-      filter: brightness(1.1);
-    }
-    .slice-btn-unlocked:active {
-      transform: translateY(2px) scale(0.99);
-    }
-    .slice-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 10px;
-      font-size: 14px;
-      font-weight: 800;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .slice-canvas-wrap {
-      position: relative;
-      width: 100%;
-      border-radius: 16px;
-      overflow: hidden;
-      border: 2px solid #a855f7;
-      box-shadow: 0 0 28px rgba(168, 85, 247, 0.35);
-      background: #020617;
-    }
-    .slice-status {
-      min-height: 22px;
-      font-size: 13px;
-      font-weight: 800;
-      color: #e9d5ff;
-      margin-top: 8px;
-    }
-
-    /* ==========================================
-       💣 同意掃雷（挖到同意才過關）樣式
-       ========================================== */
-    .mine-btn-unlocked {
-      margin-top: 10px;
-      width: 100%;
-      padding: 13px 12px;
-      font-size: 14px;
-      font-weight: 900;
-      border: 1.5px solid #2dd4bf;
-      border-radius: 12px;
-      cursor: pointer;
-      background: linear-gradient(90deg, #0d9488 0%, #059669 100%);
-      color: #fff;
-      box-shadow: 0 0 20px rgba(45, 212, 191, 0.35), 0 4px 0 rgba(0, 0, 0, 0.4);
-      transition: transform 0.12s ease, filter 0.15s ease;
-    }
-    .mine-btn-unlocked:hover {
-      filter: brightness(1.1);
-    }
-    .mine-btn-unlocked:active {
-      transform: translateY(2px) scale(0.99);
-    }
-    .mine-hud {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-      font-size: 13px;
-      font-weight: 800;
-      margin-bottom: 10px;
-      background: rgba(2, 6, 23, 0.65);
-      padding: 8px 12px;
-      border-radius: 12px;
-      border: 1px solid rgba(148, 163, 184, 0.2);
-    }
-    .mine-grid {
-      display: grid;
-      grid-template-columns: repeat(6, 1fr);
-      gap: 6px;
-      margin: 0 auto 10px;
-      max-width: 340px;
-    }
-    .mine-cell {
-      aspect-ratio: 1 / 1;
-      border-radius: 10px;
-      border: 2px solid #475569;
-      background: linear-gradient(145deg, #334155, #1e293b);
-      color: #f8fafc;
-      font-size: 16px;
-      font-weight: 900;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      box-shadow: 0 3px 0 #0f172a;
-      transition: transform 0.08s ease;
-    }
-    .mine-cell:active {
-      transform: scale(0.92);
-    }
-    .mine-cell.revealed {
-      background: #0f172a;
-      border-color: #334155;
-      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.6);
-      cursor: default;
-    }
-    .mine-cell.is-agree-found {
-      background: linear-gradient(135deg, #10b981, #059669);
-      border-color: #6ee7b7;
-      box-shadow: 0 0 18px rgba(16, 185, 129, 0.75);
-    }
-    .mine-cell.is-boom {
-      background: linear-gradient(135deg, #e11d48, #9f1239);
-      border-color: #fda4af;
-      box-shadow: 0 0 16px rgba(244, 63, 94, 0.7);
-    }
-    .mine-cell.flagged {
-      background: linear-gradient(145deg, #78350f, #451a03);
-      border-color: #facc15;
-    }
-    .mine-pixel-cheat {
-      display: none;
-      margin: 8px auto 10px;
-      padding: 8px 12px;
-      background: #020617;
-      border: 2px solid #22c55e;
-      border-radius: 6px;
-      color: #4ade80;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 12px;
-      line-height: 1.5;
-      letter-spacing: 0.5px;
-      text-align: left;
-      box-shadow: inset 0 0 12px rgba(34, 197, 94, 0.25), 0 0 12px rgba(34, 197, 94, 0.25);
-      max-width: 340px;
-      white-space: pre-wrap;
-    }
-    .mine-pixel-cheat.active {
-      display: block;
-    }
-    .mine-controls {
-      display: flex;
-      gap: 8px;
-      margin-bottom: 8px;
-    }
-    .mine-mode-btn {
-      flex: 1;
-      padding: 9px 10px;
-      font-size: 13px;
-      font-weight: 800;
-      border-radius: 10px;
-      border: 1.5px solid #475569;
-      background: rgba(30, 41, 59, 0.8);
-      color: #e2e8f0;
-      cursor: pointer;
-    }
-    .mine-mode-btn.active {
-      border-color: #facc15;
-      background: rgba(250, 204, 21, 0.18);
-      color: #fde047;
-    }
-    .mine-status {
-      min-height: 22px;
-      font-size: 13px;
-      font-weight: 800;
-      color: #5eead4;
-      margin-bottom: 4px;
-    }
-
-    /* ==========================================
-       🪆 同意套娃（終極 Boss 連戰）樣式
-       ========================================== */
-    .doll-btn-unlocked {
-      margin-top: 10px;
-      width: 100%;
-      padding: 13px 12px;
-      font-size: 14px;
-      font-weight: 900;
-      border: 1.5px solid #f59e0b;
-      border-radius: 12px;
-      cursor: pointer;
-      background: linear-gradient(90deg, #b45309 0%, #be123c 50%, #7e22ce 100%);
-      color: #fff;
-      box-shadow: 0 0 22px rgba(245, 158, 11, 0.42), 0 4px 0 rgba(0, 0, 0, 0.45);
-      transition: transform 0.12s ease, filter 0.15s ease;
-    }
-    .doll-btn-unlocked:hover {
-      filter: brightness(1.1);
-    }
-    .doll-btn-unlocked:active {
-      transform: translateY(2px) scale(0.99);
-    }
-    .doll-boss-card {
-      background: radial-gradient(circle at top, rgba(190, 18, 60, 0.28), rgba(2, 6, 23, 0.88));
-      border: 2px solid #f59e0b;
-      border-radius: 18px;
-      padding: 16px;
-      margin-bottom: 14px;
-      box-shadow: 0 0 24px rgba(245, 158, 11, 0.25);
-    }
-    .doll-layers {
-      display: flex;
-      justify-content: center;
-      gap: 8px;
-      margin: 10px 0 8px;
-      font-size: 28px;
-    }
-    .doll-layer-icon {
-      transition: transform 0.2s ease, opacity 0.2s ease;
-    }
-    .doll-layer-icon.broken {
-      opacity: 0.22;
-      filter: grayscale(1);
-      transform: scale(0.75);
-    }
-    .doll-hp-bar {
-      width: 100%;
-      height: 12px;
-      background: #1e293b;
-      border-radius: 999px;
-      overflow: hidden;
-      border: 1px solid rgba(255, 255, 255, 0.15);
-    }
-    .doll-hp-fill {
-      height: 100%;
-      width: 100%;
-      background: linear-gradient(90deg, #f59e0b, #ef4444);
-      transition: width 0.3s ease;
-    }
-    .doll-portal-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 8px;
-      margin-bottom: 10px;
-    }
-    .doll-portal-btn {
-      padding: 12px 10px;
-      border-radius: 12px;
-      border: 1.5px solid rgba(255, 255, 255, 0.22);
-      background: rgba(30, 41, 59, 0.88);
-      color: #f8fafc;
-      font-size: 13px;
-      font-weight: 800;
-      cursor: pointer;
-      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
-    }
-    .doll-portal-btn:hover {
-      border-color: #facc15;
-      background: rgba(51, 65, 85, 0.95);
-    }
-    .doll-portal-btn:active {
-      transform: scale(0.96);
-    }
-    .doll-portal-btn.done {
-      border-color: #34d399;
-      background: rgba(16, 185, 129, 0.2);
-      color: #86efac;
-    }
-    .doll-status {
-      min-height: 22px;
-      font-size: 13px;
-      font-weight: 800;
-      color: #fde047;
-      margin-bottom: 8px;
-    }
-
-    /* ==========================================
-       🧊 同意：籠中窺夢（視錯覺對齊解謎）樣式
-       ========================================== */
-    .cage-btn-unlocked {
-      margin-top: 10px;
-      width: 100%;
-      padding: 13px 12px;
-      font-size: 14px;
-      font-weight: 900;
-      border: 1.5px solid #818cf8;
-      border-radius: 12px;
-      cursor: pointer;
-      background: linear-gradient(90deg, #312e81 0%, #0f766e 50%, #4338ca 100%);
-      color: #fff;
-      box-shadow: 0 0 22px rgba(129, 140, 248, 0.42), 0 4px 0 rgba(0, 0, 0, 0.45);
-      transition: transform 0.12s ease, filter 0.15s ease;
-    }
-    .cage-btn-unlocked:hover {
-      filter: brightness(1.1);
-    }
-    .cage-btn-unlocked:active {
-      transform: translateY(2px) scale(0.99);
-    }
-    .cage-hud {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-      font-size: 13px;
-      font-weight: 800;
-      margin-bottom: 10px;
-      background: rgba(2, 6, 23, 0.65);
-      padding: 8px 12px;
-      border-radius: 12px;
-      border: 1px solid rgba(129, 140, 248, 0.3);
-    }
-    .cage-canvas-wrap {
-      position: relative;
-      width: 100%;
-      border-radius: 16px;
-      overflow: hidden;
-      border: 2px solid #818cf8;
-      box-shadow: 0 0 28px rgba(129, 140, 248, 0.32);
-      background: #020617;
-      margin-bottom: 10px;
-    }
-    .cage-align-bar {
-      width: 100%;
-      height: 10px;
-      background: #1e293b;
-      border-radius: 999px;
-      overflow: hidden;
-      margin-bottom: 8px;
-      border: 1px solid rgba(255, 255, 255, 0.1);
-    }
-    .cage-align-fill {
-      height: 100%;
-      width: 0%;
-      background: linear-gradient(90deg, #818cf8, #34d399, #facc15);
-      transition: width 0.08s linear;
-    }
-    .cage-cheat-hint {
-      display: none;
-      margin-bottom: 8px;
-      padding: 7px 10px;
-      border-radius: 10px;
-      background: rgba(250, 204, 21, 0.14);
-      border: 1px solid rgba(250, 204, 21, 0.6);
-      color: #fde047;
-      font-size: 12px;
-      font-weight: 800;
-    }
-    .cage-cheat-hint.active {
-      display: block;
-    }
-    .cage-status {
-      min-height: 22px;
-      font-size: 13px;
-      font-weight: 800;
-      color: #a5b4fc;
-      margin-bottom: 6px;
+    .toggle-active {
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+      border-color: #34d399 !important;
+      color: #ffffff !important;
+      box-shadow: 0 0 18px rgba(16, 185, 129, 0.45);
     }
   </style>
 </head>
-<body>
-  <div class="app" id="appCard">
-    <!-- 頂部狀態列 -->
-    <div class="topbar">
-      <div class="topbar-left">
-        <span class="pill">分數：<strong id="scoreText">0</strong></span>
-        <span class="pill" id="levelPill">Lv.1 暖身</span>
-        <button class="cheat-badge" id="cheatBadge" type="button" title="點擊關閉作弊模式">[作弊模式 ON]</button>
+<body class="flex flex-col items-center justify-center p-4 sm:p-6">
+
+  <!-- 頂部標題與連線狀態 -->
+  <header class="w-full max-w-xl flex items-center justify-between gap-3 mb-4">
+    <div>
+      <h1 class="text-xl sm:text-2xl font-black bg-gradient-to-r from-emerald-300 via-sky-300 to-amber-300 bg-clip-text text-transparent">
+        Agreeee! 遠端控制面板
+      </h1>
+      <p class="text-xs text-slate-400">跨裝置即時協助：開無敵・顯示答案・凍結時間・傳送關卡</p>
+    </div>
+    <div id="connBadge" class="px-3 py-1.5 rounded-full text-xs font-bold border border-amber-400/50 bg-amber-500/15 text-amber-300 whitespace-nowrap">
+      🔒 未連線
+    </div>
+  </header>
+
+  <!-- 1. PIN 碼登入畫面 -->
+  <section id="loginScreen" class="w-full max-w-md glass-card rounded-3xl p-6 text-center">
+    <div class="text-5xl mb-3">🔑</div>
+    <h2 class="text-xl font-black text-amber-300 mb-1">請輸入 6 碼 PIN 碼</h2>
+    <p class="text-xs text-slate-400 mb-5 leading-relaxed">
+      請查看對方 <code class="text-sky-300">index.html</code> 畫面右上角的 PIN 碼<br />
+      （或於同裝置測試使用萬用碼 <code class="text-emerald-300">888888</code>）
+    </p>
+
+    <input
+      id="pinInput"
+      type="text"
+      inputmode="numeric"
+      maxlength="6"
+      placeholder="例如：835871"
+      class="w-full text-center text-2xl font-black tracking-[0.25em] py-3.5 px-4 rounded-2xl bg-slate-950 border-2 border-slate-700 focus:border-emerald-400 focus:outline-none text-amber-300 mb-4"
+    />
+
+    <button
+      id="connectBtn"
+      type="button"
+      class="ctrl-btn w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-base shadow-lg cursor-pointer"
+    >
+      連線控制
+    </button>
+
+    <p id="loginError" class="hidden mt-3 text-xs font-bold text-rose-400"></p>
+  </section>
+
+  <!-- 2. 控制面板主畫面 -->
+  <main id="panelScreen" class="hidden w-full max-w-xl glass-card rounded-3xl p-5 sm:p-6 space-y-5">
+
+    <!-- 狀態列與重新連線 -->
+    <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
+      <div class="text-xs text-slate-300">
+        目標 PIN：<span id="activePinText" class="font-mono font-black text-amber-300 text-sm">------</span>
       </div>
-      <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-        <span class="pill" id="remotePinPill" title="輸入到 agree-control.html 可遠端控制" style="color:#fde047; border-color:rgba(250,204,21,0.45); background:rgba(250,204,21,0.12);">PIN：<strong id="remotePinText">------</strong></span>
-        <button class="mute-btn" id="muteBtn" type="button">🔊 音效開</button>
+      <div class="flex items-center gap-2">
+        <button id="retryBtn" type="button" class="ctrl-btn px-3 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-xs font-bold text-sky-300">
+          🔄 重試連線
+        </button>
+        <button id="logoutBtn" type="button" class="ctrl-btn px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-slate-300">
+          切換 PIN
+        </button>
       </div>
     </div>
-    <div class="warning">🤡 警告：最高分達 8 分（或開作弊）可解鎖「不同意射線」小遊戲</div>
-    <h1 id="gameTitle" title="連點 5 下可開關作弊模式">Agreeee! 坑人地獄版</h1>
 
-    <!-- 1. 首頁畫面 -->
-    <section id="startScreen">
-      <p class="subtitle">
-        雙重否定陷阱、按鈕錯亂、色彩反轉，考驗你的邏輯與反應！<br />
-        答題時 <strong>不會</strong> 強制跳轉小遊戲，請先衝高最高分再從首頁挑戰<br />
-        <strong>「同意射線」彈幕生存戰</strong>（最後 10 秒啟動旋轉大風車）。
-      </p>
-      <p class="home-best">🏆 目前最高分：<strong id="homeBestScore">0</strong> 分</p>
-      <button class="primary-btn" id="startBtn" type="button">開始受苦</button>
-      <button class="minigame-btn-locked" id="testLaserBtn" type="button">🔒 小遊戲：同意射線（最高分需達 8 分，目前 0/8）</button>
-      <button class="minigame-btn-locked" id="testWhackBtn" type="button">🔒 小遊戲：捶不同意（最高分需達 12 分，目前 0/12）</button>
-      <button class="minigame-btn-locked" id="testVaseBtn" type="button">🔒 小遊戲：同意砸罐（最高分需達 16 分，目前 0/16）</button>
-      <button class="minigame-btn-locked" id="testSliceBtn" type="button">🔒 小遊戲：同意切不同意（最高分需達 20 分，目前 0/20）</button>
-      <button class="minigame-btn-locked" id="testMineBtn" type="button">🔒 小遊戲：同意掃雷（最高分需達 24 分，目前 0/24）</button>
-      <button class="minigame-btn-locked" id="testDollBtn" type="button">🔒 小遊戲：同意套娃（最高分需達 28 分，目前 0/28）</button>
-      <button class="minigame-btn-locked" id="testCageBtn" type="button">🔒 小遊戲：籠中窺夢（最高分需達 32 分，目前 0/32）</button>
-      <div class="lock-hint" id="lockHint"></div>
-    </section>
+    <!-- 狀態開關（即時切換） -->
+    <div>
+      <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2.5">⚙️ 即時作弊開關</h3>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <button id="toggleGod" type="button" class="ctrl-btn py-3 px-3 rounded-2xl bg-slate-800 border border-slate-700 text-sm font-bold text-slate-200">
+          🛡️ 無敵模式：關
+        </button>
+        <button id="toggleAnswer" type="button" class="ctrl-btn py-3 px-3 rounded-2xl bg-slate-800 border border-slate-700 text-sm font-bold text-slate-200">
+          👁️ 顯示答案：關
+        </button>
+        <button id="toggleFreeze" type="button" class="ctrl-btn py-3 px-3 rounded-2xl bg-slate-800 border border-slate-700 text-sm font-bold text-slate-200">
+          ❄️ 凍結時間：關
+        </button>
+      </div>
+    </div>
 
-    <!-- 2. 問答主遊戲畫面 -->
-    <section id="gameScreen" class="hidden">
-      <div class="timer-wrap">
-        <div class="timer-bar" id="timerBar"></div>
+    <!-- 數值與即時指令 -->
+    <div>
+      <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2.5">🎁 即時救援指令</h3>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <button data-cmd="addTime" type="button" class="ctrl-btn py-3 px-3 rounded-2xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sm font-bold text-sky-200">
+          ⏱️ +10 秒
+        </button>
+        <button data-cmd="addScore" type="button" class="ctrl-btn py-3 px-3 rounded-2xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-sm font-bold text-amber-200">
+          ⭐ +5 分
+        </button>
+        <button data-cmd="skip" type="button" class="ctrl-btn py-3 px-3 rounded-2xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/40 text-sm font-bold text-purple-200">
+          ⏭️ 跳過本題
+        </button>
+        <button data-cmd="unlockAll" type="button" class="ctrl-btn py-3 px-3 rounded-2xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-sm font-bold text-emerald-200">
+          🔓 解鎖全遊戲
+        </button>
       </div>
-      <div class="stage-box">
-        <p class="question" id="questionText">準備好了嗎？</p>
-        <div class="cheat-answer" id="cheatAnswer">【作弊答案：--】</div>
-      </div>
-      <div class="btn-area" id="btnArea">
-        <button class="choice-btn btn-green" id="agreeBtn" type="button">同意</button>
-        <button class="choice-btn btn-red" id="disagreeBtn" type="button">不同意</button>
-      </div>
-    </section>
+    </div>
 
-    <!-- 3. Boss 戰：「不同意射線」彈幕生存戰畫面 -->
-    <section id="laserScreen" class="hidden">
-      <div class="laser-header">
-        <span id="laserPhase" style="color:#f87171;">⚠️ 閃避不同意射線！</span>
-        <span>剩餘：<strong id="laserTime" style="color:#facc15; font-size:18px;">20.0</strong> 秒</span>
+    <!-- 關卡傳送 -->
+    <div>
+      <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2.5">🚀 強制傳送關卡</h3>
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+        <button data-cmd="home" type="button" class="ctrl-btn py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs sm:text-sm font-bold text-slate-200">
+          🏠 回到首頁
+        </button>
+        <button data-cmd="startGame" type="button" class="ctrl-btn py-2.5 px-3 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 text-xs sm:text-sm font-bold text-indigo-200">
+          🎮 開始主遊戲
+        </button>
+        <button data-cmd="laser" type="button" class="ctrl-btn py-2.5 px-3 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-xs sm:text-sm font-bold text-rose-200">
+          ⚡ 同意射線
+        </button>
       </div>
-      <div class="laser-canvas-wrap">
-        <canvas id="laserCanvas" width="520" height="360"></canvas>
-      </div>
-      <div class="laser-tip">
-        滑鼠 / 手指拖曳「同意」方塊躲避雷射，也可用 WASD 或方向鍵移動。<br />
-        最後 2.5 秒會出現<strong>「點我同意!」終極按鈕</strong>，快撞上去或點下去！
-      </div>
-    </section>
+    </div>
 
-    <!-- 3.5 捶不同意（打地鼠地獄版）畫面 -->
-    <section id="whackScreen" class="hidden">
-      <div class="whack-header">
-        <span>得分：<strong id="whackScore" style="color:#34d399; font-size:18px;">0</strong></span>
-        <span style="color:#fda4af;">連擊：<strong id="whackCombo">0</strong></span>
-        <span>剩餘：<strong id="whackTime" style="color:#facc15; font-size:18px;">25.0</strong> 秒</span>
-      </div>
-      <div class="whack-grid" id="whackGrid"></div>
-      <div class="whack-status" id="whackStatus">準備開捶！「不同意」捶爆它，別打到「同意」！</div>
-      <button class="sub-btn" id="whackExitBtn" type="button">返回首頁</button>
-    </section>
-
-    <!-- 3.6 同意砸罐（無盡墓碑版）畫面 -->
-    <section id="vaseScreen" class="hidden">
-      <div class="vase-hud">
-        <span>第 <strong id="vaseRound" style="color:#38bdf8;">1</strong> 輪<span id="vaseEndlessTag" style="color:#f472b6;"></span></span>
-        <span>罐子：<strong id="vaseJarsLeft" style="color:#fbbf24;">16</strong></span>
-        <span>💰 <strong id="vaseCoins" style="color:#fde047;">0</strong></span>
-        <span>⚔️ 攻：<strong id="vaseAtk" style="color:#34d399;">1</strong></span>
-        <span>🏆 積分：<strong id="vasePoints" style="color:#f8fafc;">0</strong></span>
-      </div>
-      <div class="vase-board" id="vaseBoard"></div>
-      <div class="vase-actions">
-        <button class="vase-shop-btn" id="vaseBuyAtkBtn" type="button">⚔️ 花 5 金幣：攻擊 +1</button>
-        <button class="vase-shop-btn" id="vaseClearBtn" type="button">💣 花 8 金幣：全場同意掃射</button>
-      </div>
-      <div class="vase-status" id="vaseStatus">點擊罐子砸破它！找「同意」拿金幣與攻擊，消滅所有「不同意」！</div>
-      <button class="sub-btn" id="vaseExitBtn" type="button">結算積分並返回首頁</button>
-    </section>
-
-    <!-- 3.7 同意切不同意（忍者切水果地獄版）畫面 -->
-    <section id="sliceScreen" class="hidden">
-      <div class="slice-header">
-        <span>得分：<strong id="sliceScore" style="color:#34d399; font-size:18px;">0</strong></span>
-        <span style="color:#f472b6;">連擊：<strong id="sliceCombo">0</strong></span>
-        <span>生命：<strong id="sliceLives" style="color:#fb7185;">❤️❤️❤️</strong></span>
-        <span>剩餘：<strong id="sliceTime" style="color:#facc15; font-size:18px;">30.0</strong> 秒</span>
-      </div>
-      <div class="slice-canvas-wrap">
-        <canvas id="sliceCanvas" width="520" height="360"></canvas>
-      </div>
-      <div class="slice-status" id="sliceStatus">滑動滑鼠 / 手指劈開「不同意」！千萬別切到「同意」炸彈！</div>
-      <button class="sub-btn" id="sliceExitBtn" type="button">結算並返回首頁</button>
-    </section>
-
-    <!-- 3.8 同意掃雷（挖到同意才過關）畫面 -->
-    <section id="mineScreen" class="hidden">
-      <div class="mine-hud">
-        <span>盤面：<strong style="color:#5eead4;">6×6</strong></span>
-        <span>不同意地雷：<strong id="mineCount" style="color:#fb7185;">8</strong></span>
-        <span>已插旗：<strong id="mineFlagCount" style="color:#fde047;">0</strong></span>
-      </div>
-      <div class="mine-grid" id="mineGrid"></div>
-      <div class="mine-pixel-cheat" id="minePixelCheat"></div>
-      <div class="mine-controls">
-        <button class="mine-mode-btn active" id="mineDigModeBtn" type="button">⛏️ 挖掘模式</button>
-        <button class="mine-mode-btn" id="mineFlagModeBtn" type="button">🚩 插旗模式</button>
-      </div>
-      <div class="mine-status" id="mineStatus">避開「不同意」地雷，挖到那格「✅ 同意」就算過關！</div>
-      <button class="sub-btn" id="mineExitBtn" type="button">返回首頁</button>
-    </section>
-
-    <!-- 3.9 同意套娃（終極 Boss 連戰）畫面 -->
-    <section id="dollScreen" class="hidden">
-      <div class="doll-boss-card">
-        <div style="font-size:15px; font-weight:900; color:#fde047;">🪆 不同意套娃大魔王</div>
-        <div class="doll-layers" id="dollLayers"></div>
-        <div class="doll-hp-bar">
-          <div class="doll-hp-fill" id="dollHpFill"></div>
-        </div>
-        <div style="margin-top:6px; font-size:12px; color:#cbd5e1;">
-          剩餘套娃層數：<strong id="dollHpText" style="color:#fda4af;">4 / 4</strong>
-        </div>
-      </div>
-      <div class="doll-portal-grid" id="dollPortalGrid">
-        <button class="doll-portal-btn" data-game="laser" type="button">⚡ 進入：同意射線</button>
-        <button class="doll-portal-btn" data-game="whack" type="button">🔨 進入：捶不同意</button>
-        <button class="doll-portal-btn" data-game="vase" type="button">🏺 進入：同意砸罐</button>
-        <button class="doll-portal-btn" data-game="slice" type="button">✂️ 進入：同意切不同意</button>
-        <button class="doll-portal-btn" data-game="mine" type="button">💣 進入：同意掃雷</button>
-        <button class="doll-portal-btn" data-game="cage" type="button">🧊 進入：籠中窺夢</button>
-      </div>
-      <button class="primary-btn hidden" id="dollCheatHitBtn" type="button" style="margin-bottom:8px; background:linear-gradient(90deg,#facc15,#f97316); color:#422006;">✨ 作弊特權：一鍵爆破一層套娃</button>
-      <div class="doll-status" id="dollStatus">選擇任意小遊戲通關，即可剝開一層「不同意套娃」！</div>
-      <button class="sub-btn" id="dollExitBtn" type="button">退出套娃並返回首頁</button>
-    </section>
-
-    <!-- 3.10 同意：籠中窺夢（視錯覺對齊解謎）畫面 -->
-    <section id="cageScreen" class="hidden">
-      <div class="cage-hud">
-        <span>謎題：<strong id="cageStage" style="color:#a5b4fc;">1 / 3</strong></span>
-        <span>主題：<strong id="cageTitle" style="color:#34d399;">雙半圓之約</strong></span>
-        <span>共鳴：<strong id="cagePct" style="color:#fde047;">0%</strong></span>
-      </div>
-      <div class="cage-align-bar">
-        <div class="cage-align-fill" id="cageAlignFill"></div>
-      </div>
-      <div class="cage-canvas-wrap">
-        <canvas id="cageCanvas" width="520" height="340"></canvas>
-      </div>
-      <div class="cage-cheat-hint" id="cageCheatHint"></div>
-      <button class="primary-btn hidden" id="cageCheatSnapBtn" type="button" style="margin-bottom:8px; background:linear-gradient(90deg,#facc15,#f97316); color:#422006;">✨ 作弊特權：一鍵完美對齊</button>
-      <div class="cage-status" id="cageStatus">拖曳旋轉立方體（或用方向鍵），將兩個「同意碎片」拼在一起！</div>
-      <button class="sub-btn" id="cageExitBtn" type="button">返回首頁</button>
-    </section>
-
-    <!-- 4. 結束畫面 -->
-    <section id="endScreen" class="hidden">
-      <h2 id="endTitle" style="margin:6px 0; font-size:24px;">你被坑死了！</h2>
-      <div class="roast" id="roastText"></div>
-      <div class="explain" id="explainText"></div>
-      <div class="score-summary">
-        本局分數：<strong id="finalScore" style="color:#fff;">0</strong> ｜
-        最高分：<strong id="bestScore" style="color:#facc15;">0</strong>
-      </div>
-      <button class="primary-btn" id="retryBtn" type="button">不服再來一局</button>
-      <button class="sub-btn" id="homeBtn" type="button">回到首頁</button>
-    </section>
-  </div>
+    <!-- 底部狀態訊息 -->
+    <div class="pt-3 border-t border-slate-800 flex items-center justify-between gap-2 text-xs">
+      <span id="statusLog" class="text-slate-400 truncate">等待連線中...</span>
+      <span id="lastSent" class="text-slate-500 font-mono whitespace-nowrap"></span>
+    </div>
+  </main>
 
   <script>
-    /* ==========================================
-       1. 繁體中文雙重否定與邏輯陷阱題庫 (18 題)
-       ========================================== */
-    const QUESTIONS = [
-      { q: "1 + 1 不等於 3。", a: true, e: "1 + 1 = 2，確實不等於 3。" },
-      { q: "企鵝不是不會飛的鳥。", a: false, e: "企鵝確實不會飛，所以「不是不會飛」是錯的。" },
-      { q: "這句話沒有不包含任何否定詞。", a: true, e: "「沒有不包含」=「有包含」，句中確實有否定詞「沒、不」。" },
-      { q: "台灣的首都在高雄市。", a: false, e: "這題應該不用解釋吧？" },
-      { q: "太陽不是從西邊升起的。", a: true, e: "太陽從東邊升起，所以「不是從西邊升起」是真的。" },
-      { q: "不要不承認 5 × 5 = 25。", a: true, e: "「不要不承認」=「承認」，5 × 5 確實等於 25。" },
-      { q: "你確定這題不是應該按「不同意」嗎？", a: true, e: "心理戰陷阱！其實照邏輯點「同意」即可。" },
-      { q: "三角形的內角和不是 180 度。", a: false, e: "平面三角形內角和就是 180 度。" },
-      { q: "現在不是西元 1999 年。", a: true, e: "現在確實不是 1999 年。" },
-      { q: "1 公斤的鐵絕對比 1 公斤的棉花重。", a: false, e: "都是 1 公斤，一樣重！" },
-      { q: "偶數加奇數的結果不會是偶數。", a: true, e: "偶數 + 奇數必為奇數，所以「不會是偶數」是對的。" },
-      { q: "一年之中沒有任何月份有 28 天。", a: false, e: "每個月都至少有 28 天。" },
-      { q: "「不」這個字在「不會吧不會吧」裡出現了兩次。", a: true, e: "數一數：不會吧不會吧，確實有 2 個「不」。" },
-      { q: "如果 A 是假的，那麼「A 是真的」也是假的。", a: true, e: "A 為假 → 「A 為真」必為假，邏輯完全正確。" },
-      { q: "這題你不能按「同意」以外的按鈕。", a: true, e: "照字面意思，乖乖按「同意」就對了。" },
-      { q: "沒有人會不知道 2 + 2 = 5 是對的。", a: false, e: "2 + 2 是 4 不是 5！" },
-      { q: "水在標準大氣壓下不會在 100°C 沸騰。", a: false, e: "標準大氣壓下純水的沸點就是 100°C。" },
-      { q: "你絕對沒有不看懂這句話。", a: true, e: "「沒有不看懂」=「有看懂」，答對代表你懂了！" }
-    ];
+    const STORAGE_KEY = "agreeee_remote_ctrl_v1";
+    const PIN_KEY = "agreeee_remote_pin_v1";
 
-    const ROASTS = [
-      "就這？",
-      "連我阿嬤都按得比你快！",
-      "手滑了還是腦袋滑了？",
-      "恭喜你成功踏進最明顯的陷阱。",
-      "被「不同意」蒸發的感覺如何？",
-      "提示：按 H 或連點標題 5 下可以開作弊喔（小聲）。"
-    ];
-
-    /* ==========================================
-       2. 遊戲狀態與 DOM 元素
-       ========================================== */
-    const STORAGE_KEY = "agreeee_hell_best";
-    const REMOTE_PIN_KEY = "agreeee_remote_pin";
-    const REMOTE_CTRL_KEY = "agreeee_remote_ctrl";
-    function safeGetStorage(key, fallback = null) {
+    // 安全讀寫 localStorage（防止預覽 iframe 沙盒報錯）
+    function safeGetStorage(key) {
       try {
-        const val = localStorage.getItem(key);
-        return val === null ? fallback : val;
+        return localStorage.getItem(key);
       } catch (e) {
-        return fallback;
+        return null;
       }
     }
     function safeSetStorage(key, val) {
       try {
         localStorage.setItem(key, val);
       } catch (e) {
-        // 預覽 iframe 可能限制 localStorage，安全忽略以免中斷遊戲
-      }
-    }
-    let remotePin = String(Math.floor(100000 + Math.random() * 900000));
-    safeSetStorage(REMOTE_PIN_KEY, remotePin);
-    let lastRemoteSeq = 0;
-    let lastRemoteTs = 0;
-    let remoteInvincible = false;
-    let remoteFreezeTime = false;
-    let remoteTimeScale = 1;
-    let score = 0;
-    let bestScore = Number(safeGetStorage(STORAGE_KEY, 0));
-    let currentQ = null;
-    let timer = null;
-    let timeLeft = 10000;
-    let maxTime = 10000;
-    let playing = false;
-    let muted = false;
-    let cheatMode = false;
-    let cheatBuffer = "";
-    let titleClicks = 0;
-    let titleClickTimer = null;
-
-    const appCard = document.getElementById("appCard");
-    const scoreText = document.getElementById("scoreText");
-    const levelPill = document.getElementById("levelPill");
-    const cheatBadge = document.getElementById("cheatBadge");
-    const remotePinText = document.getElementById("remotePinText");
-    if (remotePinText) remotePinText.textContent = remotePin;
-    const muteBtn = document.getElementById("muteBtn");
-    const gameTitle = document.getElementById("gameTitle");
-
-    const startScreen = document.getElementById("startScreen");
-    const gameScreen = document.getElementById("gameScreen");
-    const laserScreen = document.getElementById("laserScreen");
-    const whackScreen = document.getElementById("whackScreen");
-    const vaseScreen = document.getElementById("vaseScreen");
-    const sliceScreen = document.getElementById("sliceScreen");
-    const mineScreen = document.getElementById("mineScreen");
-    const dollScreen = document.getElementById("dollScreen");
-    const cageScreen = document.getElementById("cageScreen");
-    const endScreen = document.getElementById("endScreen");
-    const homeBestScore = document.getElementById("homeBestScore");
-    const testLaserBtn = document.getElementById("testLaserBtn");
-    const testWhackBtn = document.getElementById("testWhackBtn");
-    const testVaseBtn = document.getElementById("testVaseBtn");
-    const testSliceBtn = document.getElementById("testSliceBtn");
-    const testMineBtn = document.getElementById("testMineBtn");
-    const testDollBtn = document.getElementById("testDollBtn");
-    const testCageBtn = document.getElementById("testCageBtn");
-    const lockHint = document.getElementById("lockHint");
-    const questionText = document.getElementById("questionText");
-    const cheatAnswer = document.getElementById("cheatAnswer");
-    const btnArea = document.getElementById("btnArea");
-    const agreeBtn = document.getElementById("agreeBtn");
-    const disagreeBtn = document.getElementById("disagreeBtn");
-
-    const endTitle = document.getElementById("endTitle");
-    const roastText = document.getElementById("roastText");
-    const explainText = document.getElementById("explainText");
-    const finalScore = document.getElementById("finalScore");
-    const bestScoreEl = document.getElementById("bestScore");
-
-    /* ==========================================
-       3. Web Audio 音效系統
-       ========================================== */
-    let audioCtx = null;
-
-    function ensureAudio() {
-      if (!audioCtx) {
-        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        if (AudioContextClass) {
-          audioCtx = new AudioContextClass();
-        }
-      }
-      if (audioCtx && audioCtx.state === "suspended") {
-        audioCtx.resume().catch(() => {});
+        // 忽略沙盒環境限制
       }
     }
 
-    function beep(freq, dur = 0.1, type = "sine", vol = 0.1) {
-      if (muted) return;
-      try {
-        ensureAudio();
-        if (!audioCtx) return;
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = type;
-        osc.frequency.value = freq;
-        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start();
-        osc.stop(audioCtx.currentTime + dur);
-      } catch (err) {
-        // 忽略瀏覽器音訊自動播放限制
-      }
+    // 狀態資料
+    const state = {
+      god: false,
+      showAnswer: false,
+      freeze: false,
+      cmd: null
+    };
+
+    let currentPin = "";
+    let ctrlPeer = null;
+    let remoteConn = null;
+    let connTimeout = null;
+    let cmdSeq = 0;
+
+    // UI 元素
+    const loginScreen = document.getElementById("loginScreen");
+    const panelScreen = document.getElementById("panelScreen");
+    const pinInput = document.getElementById("pinInput");
+    const connectBtn = document.getElementById("connectBtn");
+    const loginError = document.getElementById("loginError");
+    const connBadge = document.getElementById("connBadge");
+    const activePinText = document.getElementById("activePinText");
+    const retryBtn = document.getElementById("retryBtn");
+    const logoutBtn = document.getElementById("logoutBtn");
+    const statusLog = document.getElementById("statusLog");
+    const lastSent = document.getElementById("lastSent");
+
+    const toggleGod = document.getElementById("toggleGod");
+    const toggleAnswer = document.getElementById("toggleAnswer");
+    const toggleFreeze = document.getElementById("toggleFreeze");
+
+    function setBadge(text, styleClass) {
+      connBadge.textContent = text;
+      connBadge.className = `px-3 py-1.5 rounded-full text-xs font-bold border whitespace-nowrap ${styleClass}`;
     }
 
-    function playCorrect() {
-      beep(660, 0.08, "triangle");
-      setTimeout(() => beep(880, 0.12, "triangle"), 65);
-    }
-    function playWrong() {
-      beep(190, 0.25, "sawtooth", 0.12);
-      setTimeout(() => beep(120, 0.34, "square", 0.1), 130);
-    }
-    function playCheatToggle(enabled) {
-      if (enabled) {
-        beep(523, 0.08, "triangle");
-        setTimeout(() => beep(659, 0.08, "triangle"), 70);
-        setTimeout(() => beep(784, 0.15, "triangle"), 140);
-      } else {
-        beep(440, 0.1, "triangle");
-        setTimeout(() => beep(293, 0.16, "triangle"), 80);
-      }
+    function updateToggleUI() {
+      toggleGod.textContent = `🛡️ 無敵模式：${state.god ? "開" : "關"}`;
+      toggleGod.classList.toggle("toggle-active", state.god);
+
+      toggleAnswer.textContent = `👁️ 顯示答案：${state.showAnswer ? "開" : "關"}`;
+      toggleAnswer.classList.toggle("toggle-active", state.showAnswer);
+
+      toggleFreeze.textContent = `❄️ 凍結時間：${state.freeze ? "開" : "關"}`;
+      toggleFreeze.classList.toggle("toggle-active", state.freeze);
     }
 
-    /* ==========================================
-       4. 作弊模式與首頁小遊戲解鎖狀態邏輯
-       ========================================== */
-    function toggleCheat() {
-      cheatMode = !cheatMode;
-      cheatBadge.classList.toggle("active", cheatMode);
-      cheatAnswer.classList.toggle("active", cheatMode && playing);
-      playCheatToggle(cheatMode);
-      updateCheatHighlight();
-      updateHomeUI();
-      if (mineActive) updateMinePixelCheat();
-      if (dollActive) updateDollUI();
-      if (cageActive) updateCageCheatUI();
-    }
-
-    function updateCheatHighlight() {
-      agreeBtn.classList.remove("cheat-highlight-btn");
-      disagreeBtn.classList.remove("cheat-highlight-btn");
-      if (!cheatMode || !currentQ) return;
-      cheatAnswer.textContent = `【作弊答案：${currentQ.a ? "同意" : "不同意"}】`;
-      if (currentQ.a) {
-        agreeBtn.classList.add("cheat-highlight-btn");
-      } else {
-        disagreeBtn.classList.add("cheat-highlight-btn");
-      }
-    }
-
-    function updateHomeUI() {
-      homeBestScore.textContent = bestScore;
-      const unlocked = bestScore >= 8 || cheatMode;
-      if (unlocked) {
-        testLaserBtn.className = "minigame-btn-unlocked";
-        testLaserBtn.textContent = "⚡ 進入小遊戲：同意射線（已解鎖）";
-        lockHint.textContent = cheatMode && bestScore < 8 ? "✨ 作弊模式已強制解鎖小遊戲（金色無敵狀態）" : "";
-      } else {
-        testLaserBtn.className = "minigame-btn-locked";
-        testLaserBtn.textContent = `🔒 小遊戲：同意射線（最高分需達 8 分，目前 ${bestScore}/8）`;
+    function broadcastState(cmdType = null) {
+      if (cmdType) {
+        cmdSeq += 1;
+        state.cmd = { type: cmdType, seq: cmdSeq, ts: Date.now() };
       }
 
-      const whackUnlocked = bestScore >= 12 || cheatMode;
-      if (whackUnlocked) {
-        testWhackBtn.className = "whack-btn-unlocked";
-        testWhackBtn.textContent = "🔨 進入小遊戲：捶不同意（已解鎖）";
-      } else {
-        testWhackBtn.className = "minigame-btn-locked";
-        testWhackBtn.textContent = `🔒 小遊戲：捶不同意（最高分需達 12 分，目前 ${bestScore}/12）`;
-      }
+      // 1. 本地同步備援（同瀏覽器雙開）
+      safeSetStorage(STORAGE_KEY, JSON.stringify(state));
 
-      const vaseUnlocked = bestScore >= 16 || cheatMode;
-      if (vaseUnlocked) {
-        testVaseBtn.className = "vase-btn-unlocked";
-        testVaseBtn.textContent = "🏺 進入小遊戲：同意砸罐（已解鎖）";
-      } else {
-        testVaseBtn.className = "minigame-btn-locked";
-        testVaseBtn.textContent = `🔒 小遊戲：同意砸罐（最高分需達 16 分，目前 ${bestScore}/16）`;
-      }
-
-      const sliceUnlocked = bestScore >= 20 || cheatMode;
-      if (sliceUnlocked) {
-        testSliceBtn.className = "slice-btn-unlocked";
-        testSliceBtn.textContent = "✂️ 進入小遊戲：同意切不同意（已解鎖）";
-      } else {
-        testSliceBtn.className = "minigame-btn-locked";
-        testSliceBtn.textContent = `🔒 小遊戲：同意切不同意（最高分需達 20 分，目前 ${bestScore}/20）`;
-      }
-
-      const mineUnlocked = bestScore >= 24 || cheatMode;
-      if (mineUnlocked) {
-        testMineBtn.className = "mine-btn-unlocked";
-        testMineBtn.textContent = "💣 進入小遊戲：同意掃雷（已解鎖）";
-      } else {
-        testMineBtn.className = "minigame-btn-locked";
-        testMineBtn.textContent = `🔒 小遊戲：同意掃雷（最高分需達 24 分，目前 ${bestScore}/24）`;
-      }
-
-      const dollUnlocked = bestScore >= 28 || cheatMode;
-      if (dollUnlocked) {
-        testDollBtn.className = "doll-btn-unlocked";
-        testDollBtn.textContent = "🪆 進入小遊戲：同意套娃（已解鎖）";
-      } else {
-        testDollBtn.className = "minigame-btn-locked";
-        testDollBtn.textContent = `🔒 小遊戲：同意套娃（最高分需達 28 分，目前 ${bestScore}/28）`;
-      }
-
-      const cageUnlocked = bestScore >= 32 || cheatMode;
-      if (cageUnlocked) {
-        testCageBtn.className = "cage-btn-unlocked";
-        testCageBtn.textContent = "🧊 進入小遊戲：籠中窺夢（已解鎖）";
-      } else {
-        testCageBtn.className = "minigame-btn-locked";
-        testCageBtn.textContent = `🔒 小遊戲：籠中窺夢（最高分需達 32 分，目前 ${bestScore}/32）`;
-      }
-    }
-    function showHome() {
-      playing = false;
-      clearInterval(timer);
-      stopLaserLoop();
-      stopWhackGame();
-      stopVaseGame();
-      stopSliceGame();
-      stopMineGame();
-      stopDollGame();
-      stopCageGame();
-      document.body.classList.remove("hell-bg-active");
-      gameScreen.classList.add("hidden");
-      laserScreen.classList.add("hidden");
-      whackScreen.classList.add("hidden");
-      vaseScreen.classList.add("hidden");
-      sliceScreen.classList.add("hidden");
-      mineScreen.classList.add("hidden");
-      dollScreen.classList.add("hidden");
-      cageScreen.classList.add("hidden");
-      endScreen.classList.add("hidden");
-      startScreen.classList.remove("hidden");
-      levelPill.textContent = "Lv.1 暖身";
-      lockHint.textContent = "";
-      updateHomeUI();
-    }
-
-    function startGame() {
-      ensureAudio();
-      score = 0;
-      playing = true;
-      scoreText.textContent = "0";
-      document.body.classList.remove("hell-bg-active");
-      startScreen.classList.add("hidden");
-      laserScreen.classList.add("hidden");
-      whackScreen.classList.add("hidden");
-      vaseScreen.classList.add("hidden");
-      sliceScreen.classList.add("hidden");
-      mineScreen.classList.add("hidden");
-      dollScreen.classList.add("hidden");
-      cageScreen.classList.add("hidden");
-      endScreen.classList.add("hidden");
-      gameScreen.classList.remove("hidden");
-      nextQuestion();
-    }
-
-    /* ==========================================
-       5. 問答主遊戲流程
-       ========================================== */
-    function nextQuestion() {
-      clearInterval(timer);
-      btnArea.style.flexDirection = "row";
-      currentQ = QUESTIONS[Math.floor(Math.random() * QUESTIONS.length)];
-      questionText.textContent = currentQ.q;
-
-      if (score >= 10) {
-        levelPill.textContent = "Lv.4 煉獄模式";
-        maxTime = 6000;
-        document.body.classList.add("hell-bg-active");
-      } else if (score >= 6) {
-        levelPill.textContent = "Lv.3 色彩反轉";
-        maxTime = 7000;
-      } else if (score >= 3) {
-        levelPill.textContent = "Lv.2 按鈕錯亂";
-        maxTime = 8500;
-      } else {
-        levelPill.textContent = "Lv.1 暖身";
-        maxTime = 10000;
-      }
-
-      if (score >= 3 && Math.random() > 0.45) {
-        btnArea.style.flexDirection = "row-reverse";
-      }
-      agreeBtn.className = "choice-btn " + (score >= 6 && Math.random() > 0.4 ? "btn-red" : "btn-green");
-      disagreeBtn.className = "choice-btn " + (score >= 6 && Math.random() > 0.4 ? "btn-green" : "btn-red");
-
-      cheatAnswer.classList.toggle("active", cheatMode);
-      updateCheatHighlight();
-
-      const timerBar = document.getElementById("timerBar");
-      timeLeft = maxTime;
-      timerBar.style.width = "100%";
-      timer = setInterval(() => {
-        if (remoteFreezeTime) return;
-        timeLeft -= 100 * remoteTimeScale;
-        const pct = Math.max(0, (timeLeft / maxTime) * 100);
-        timerBar.style.width = `${pct}%`;
-        if (timeLeft <= 0) {
-          clearInterval(timer);
-          if (cheatMode || remoteInvincible) {
-            timeLeft = maxTime;
-            timerBar.style.width = "100%";
-            return;
-          }
-          gameOver("超時了！", currentQ.e);
-        }
-      }, 100);
-    }
-
-    function applyRemoteControl(directData = null) {
-      let ctrl = directData;
-      if (!ctrl) {
+      // 2. PeerJS 跨裝置傳送
+      if (remoteConn && remoteConn.open) {
         try {
-          const raw = safeGetStorage(REMOTE_CTRL_KEY, null);
-          if (!raw) return;
-          ctrl = JSON.parse(raw);
+          remoteConn.send(state);
+          const now = new Date();
+          lastSent.textContent = `已送出 ${now.toTimeString().slice(0, 8)}`;
+          statusLog.textContent = cmdType ? `🌐 已遠端送出指令：${cmdType}` : "🌐 已同步開關狀態";
+          return;
         } catch (e) {
-          return;
+          statusLog.textContent = "遠端傳送失敗，已改用本地同步";
         }
-      }
-      if (!ctrl) return;
-
-      remoteInvincible = !!ctrl.invincible;
-      remoteFreezeTime = !!ctrl.freezeTime;
-      remoteTimeScale = Number(ctrl.timeScale || 1);
-
-      const wantCheat = !!ctrl.showAnswer || remoteInvincible;
-      if (wantCheat !== cheatMode) {
-        cheatMode = wantCheat;
-        cheatBadge.classList.toggle("active", cheatMode);
-        cheatAnswer.classList.toggle("active", cheatMode && playing);
-        updateCheatHighlight();
-        updateHomeUI();
-        if (mineActive) updateMinePixelCheat();
-        if (dollActive) updateDollUI();
-        if (cageActive) updateCageCheatUI();
-      }
-
-      const cmdTs = ctrl.cmd && ctrl.cmd.ts ? Number(ctrl.cmd.ts) : 0;
-      const cmdSeq = ctrl.cmd && ctrl.cmd.seq ? Number(ctrl.cmd.seq) : 0;
-      const isNewCmd = ctrl.cmd && (cmdTs > lastRemoteTs || (cmdTs === 0 && cmdSeq > lastRemoteSeq));
-      if (isNewCmd) {
-        lastRemoteTs = cmdTs;
-        lastRemoteSeq = cmdSeq;
-        const { type, payload } = ctrl.cmd;
-        if (type === "addTime") {
-          timeLeft = Math.min(maxTime, timeLeft + (Number(payload.seconds) || 10) * 1000);
-        } else if (type === "resetTime") {
-          timeLeft = maxTime;
-        } else if (type === "addScore") {
-          score = Math.max(0, score + (Number(payload.amount) || 0));
-          scoreText.textContent = String(score);
-          if (score > bestScore) {
-            bestScore = score;
-            safeSetStorage(STORAGE_KEY, String(bestScore));
-          }
-          updateHomeUI();
-        } else if (type === "setBest") {
-          bestScore = Math.max(0, Number(payload.best) || 0);
-          safeSetStorage(STORAGE_KEY, String(bestScore));
-          updateHomeUI();
-        } else if (type === "goto") {
-          const t = payload.target;
-          if (t === "home") showHome();
-          else if (t === "quiz") startGame();
-          else if (t === "laser") startLaserGame();
-          else if (t === "whack") startWhackGame();
-          else if (t === "vase") startVaseGame();
-          else if (t === "slice") startSliceGame();
-          else if (t === "mine") startMineGame();
-          else if (t === "doll") startDollGame();
-          else if (t === "cage") startCageGame();
-        }
-      }
-    }
-
-    const agreeCore = { x: 260, y: 180, w: 110, h: 46 };
-
-    function startLaserGame() {
-      ensureAudio();
-      playing = false;
-      laserActive = true;
-      if (gameOverTimeout) clearTimeout(gameOverTimeout);
-
-      startScreen.classList.add("hidden");
-      gameScreen.classList.add("hidden");
-      endScreen.classList.add("hidden");
-      laserScreen.classList.remove("hidden");
-      levelPill.textContent = "BOSS：不同意射線";
-
-      player = { x: 260, y: 305, w: 48, h: 24, speed: 4.8 };
-      beams = [];
-      windmillAngle = 0;
-      lastSpawn = 0;
-      pointerTarget = null;
-      laserStart = performance.now();
-      beep(220, 0.28, "sawtooth");
-      loopLaser(performance.now());
-    }
-
-    function stopLaserLoop() {
-      laserActive = false;
-      if (laserRAF) cancelAnimationFrame(laserRAF);
-      laserRAF = null;
-      if (gameOverTimeout) {
-        clearTimeout(gameOverTimeout);
-        gameOverTimeout = null;
-      }
-    }
-
-    function pointToSegmentDist(px, py, x1, y1, x2, y2) {
-      const dx = x2 - x1;
-      const dy = y2 - y1;
-      const len2 = dx * dx + dy * dy;
-      if (len2 === 0) return Math.hypot(px - x1, py - y1);
-      let t = ((px - x1) * dx + (py - y1) * dy) / len2;
-      t = Math.max(0, Math.min(1, t));
-      return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
-    }
-
-    function spawnBeam(now) {
-      const horizontal = Math.random() > 0.5;
-      if (horizontal) {
-        beams.push({ type: "h", pos: 45 + Math.random() * 270, warn: 0.78, life: 0.36, born: now });
       } else {
-        beams.push({ type: "v", pos: 45 + Math.random() * 430, warn: 0.78, life: 0.36, born: now });
+        const now = new Date();
+        lastSent.textContent = `本地 ${now.toTimeString().slice(0, 8)}`;
+        statusLog.textContent = cmdType ? `💻 本地模式已送出：${cmdType}` : "💻 本地模式狀態已更新";
       }
     }
 
-    function loopLaser(now) {
-      if (!laserActive) return;
-
-      const elapsed = (now - laserStart) / 1000;
-      const remain = Math.max(0, TOTAL_DURATION - elapsed);
-      laserTimeEl.textContent = remain.toFixed(1);
-
-      const windmillOn = remain <= 10 && remain > 0;
-      const finalAgreeOn = remain <= 2.5 && remain > 0;
-
-      if (finalAgreeOn) {
-        laserPhaseEl.textContent = "🚨 最後時機！快撞進「點我同意!」按鈕！";
-        laserPhaseEl.style.color = "#fde047";
-      } else if (windmillOn) {
-        laserPhaseEl.textContent = "🌀 最後 10 秒：不同意風車啟動！";
-        laserPhaseEl.style.color = "#fb7185";
-      } else {
-        laserPhaseEl.textContent = "⚠️ 閃避不同意射線！";
-        laserPhaseEl.style.color = "#f87171";
+    function cleanupPeer() {
+      if (connTimeout) {
+        clearTimeout(connTimeout);
+        connTimeout = null;
       }
-
-      // 移動控制
-      if (keys["arrowleft"] || keys["a"]) player.x -= player.speed;
-      if (keys["arrowright"] || keys["d"]) player.x += player.speed;
-      if (keys["arrowup"] || keys["w"]) player.y -= player.speed;
-      if (keys["arrowdown"] || keys["s"]) player.y += player.speed;
-      if (pointerTarget) {
-        player.x += (pointerTarget.x - player.x) * 0.28;
-        player.y += (pointerTarget.y - player.y) * 0.28;
+      if (remoteConn) {
+        try { remoteConn.close(); } catch (e) {}
+        remoteConn = null;
       }
-
-      player.x = Math.max(player.w / 2, Math.min(canvas.width - player.w / 2, player.x));
-      player.y = Math.max(player.h / 2, Math.min(canvas.height - player.h / 2, player.y));
-
-      // 隨機發射水平/垂直雷射
-      const interval = windmillOn ? 1150 : 720;
-      if (now - lastSpawn > interval && remain > 0.6) {
-        lastSpawn = now;
-        spawnBeam(now);
+      if (ctrlPeer) {
+        try { ctrlPeer.destroy(); } catch (e) {}
+        ctrlPeer = null;
       }
+    }
 
-      // 清空背景與繪製網格
-      ctx.fillStyle = "#020617";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    function connectToRemote(pin) {
+      cleanupPeer();
 
-      ctx.strokeStyle = "rgba(148, 163, 184, 0.08)";
-      ctx.lineWidth = 1;
-      for (let x = 0; x < canvas.width; x += 40) {
-        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
-      }
-      for (let y = 0; y < canvas.height; y += 40) {
-        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
-      }
-
-      // 不同意魔王標題牌
-      ctx.fillStyle = "rgba(239, 68, 68, 0.22)";
-      ctx.fillRect(205, 8, 110, 26);
-      ctx.fillStyle = "#fca5a5";
-      ctx.font = "bold 13px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("不同意 魔王", 260, 26);
-
-      let hit = false;
-
-      // 繪製水平/垂直預警雷射
-      beams = beams.filter(b => {
-        const age = (now - b.born) / 1000;
-        if (age < b.warn) {
-          ctx.save();
-          ctx.strokeStyle = "rgba(248, 113, 113, 0.72)";
-          ctx.lineWidth = 2;
-          ctx.setLineDash([8, 6]);
-          ctx.beginPath();
-          if (b.type === "h") { ctx.moveTo(0, b.pos); ctx.lineTo(canvas.width, b.pos); }
-          else { ctx.moveTo(b.pos, 0); ctx.lineTo(b.pos, canvas.height); }
-          ctx.stroke();
-          ctx.restore();
-          return true;
-        } else if (age < b.warn + b.life) {
-          ctx.save();
-          ctx.strokeStyle = "#ef4444";
-          ctx.lineWidth = 16;
-          ctx.shadowColor = "#ef4444";
-          ctx.shadowBlur = 16;
-          ctx.beginPath();
-          if (b.type === "h") { ctx.moveTo(0, b.pos); ctx.lineTo(canvas.width, b.pos); }
-          else { ctx.moveTo(b.pos, 0); ctx.lineTo(b.pos, canvas.height); }
-          ctx.stroke();
-          ctx.strokeStyle = "#fee2e2";
-          ctx.lineWidth = 5;
-          ctx.stroke();
-          ctx.restore();
-
-          if (!cheatMode) {
-            if (b.type === "h" && Math.abs(player.y - b.pos) < 15) hit = true;
-            if (b.type === "v" && Math.abs(player.x - b.pos) < 15) hit = true;
-          }
+      // 偵測是否處於預覽 iframe 沙盒環境（避免外部 WebSocket SecurityError）
+      const inPreviewFrame = (() => {
+        try {
+          return window.self !== window.top && location.protocol !== "https:" && location.protocol !== "http:";
+        } catch (e) {
           return true;
         }
-        return false;
-      });
+      })();
 
-      // 最後 10 秒：不同意大風車（最後 4 秒加速）
-      if (windmillOn) {
-        const cx = canvas.width / 2;
-        const cy = canvas.height / 2;
-        const spinSpeed = remain <= 4 ? 0.032 : 0.02;
-        windmillAngle += spinSpeed;
-
-        const r = 340;
-        for (let i = 0; i < 4; i++) {
-          const ang = windmillAngle + (i * Math.PI) / 2;
-          const x2 = cx + Math.cos(ang) * r;
-          const y2 = cy + Math.sin(ang) * r;
-
-          ctx.save();
-          ctx.strokeStyle = "#f43f5e";
-          ctx.lineWidth = 14;
-          ctx.shadowColor = "#f43f5e";
-          ctx.shadowBlur = 14;
-          ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(x2, y2); ctx.stroke();
-          ctx.strokeStyle = "#ffe4e6";
-          ctx.lineWidth = 4;
-          ctx.stroke();
-          ctx.restore();
-
-          if (!cheatMode && pointToSegmentDist(player.x, player.y, cx, cy, x2, y2) < 13) {
-            hit = true;
-          }
-        }
-
-        // 風車中心
-        ctx.fillStyle = "#9f1239";
-        ctx.beginPath();
-        ctx.arc(cx, cy, 20, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = "#fff";
-        ctx.font = "bold 10px sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText("不同意", cx, cy + 4);
-      }
-
-      // 最後 2.5 秒：終極「點我同意!」按鈕
-      if (finalAgreeOn) {
-        ctx.save();
-        ctx.fillStyle = "#10b981";
-        ctx.shadowColor = "#34d399";
-        ctx.shadowBlur = 24;
-        ctx.fillRect(agreeCore.x - agreeCore.w / 2, agreeCore.y - agreeCore.h / 2, agreeCore.w, agreeCore.h);
-        ctx.strokeStyle = "#fef08a";
-        ctx.lineWidth = 3;
-        ctx.strokeRect(agreeCore.x - agreeCore.w / 2, agreeCore.y - agreeCore.h / 2, agreeCore.w, agreeCore.h);
-        ctx.fillStyle = "#fff";
-        ctx.font = "bold 18px sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText("點我同意!", agreeCore.x, agreeCore.y + 6);
-        ctx.restore();
-
-        // 玩家撞到按鈕即通關
-        if (Math.abs(player.x - agreeCore.x) < agreeCore.w / 2 + 12 &&
-            Math.abs(player.y - agreeCore.y) < agreeCore.h / 2 + 10) {
-          winLaserGame();
-          return;
-        }
-      }
-
-      // 繪製玩家操控的「同意」方塊（作弊模式為金色無敵）
-      ctx.save();
-      ctx.fillStyle = cheatMode ? "#facc15" : "#10b981";
-      ctx.shadowColor = cheatMode ? "#facc15" : "#10b981";
-      ctx.shadowBlur = 14;
-      ctx.fillRect(player.x - player.w / 2, player.y - player.h / 2, player.w, player.h);
-      ctx.fillStyle = "#020617";
-      ctx.font = "bold 12px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("同意", player.x, player.y + 4);
-      ctx.restore();
-
-      if (hit) {
-        gameOver("被「不同意射線」擊中！", "雷射會先閃紅線預警；也可以開啟作弊模式（金色無敵狀態）練習風車閃避。");
+      if (inPreviewFrame || typeof Peer === "undefined") {
+        setBadge("💻 本地同步模式", "border-sky-400/50 bg-sky-500/15 text-sky-300");
+        statusLog.textContent = "預覽環境已啟用本地同步（下載 .html 或部署至 GitHub 可跨裝置連線）";
         return;
       }
 
-      // 倒數歸零 → 不同意射線覆蓋全螢幕！
-      if (remain <= 0) {
-        laserActive = false;
-        ctx.fillStyle = "rgba(239, 68, 68, 0.96)";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = "#fff";
-        ctx.font = "bold 30px sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText("不同意覆蓋全屏！", canvas.width / 2, canvas.height / 2);
-        gameOverTimeout = setTimeout(() => {
-          gameOver("沒按到終極「同意」！", "最後 2.5 秒必須衝進或點擊畫面中央的「點我同意!」按鈕，否則會被不同意射線覆蓋全螢幕。");
-        }, 480);
-        return;
-      }
+      setBadge(`🔄 連線中 (${pin})`, "border-amber-400/50 bg-amber-500/15 text-amber-300");
+      statusLog.textContent = "正在透過 TURN/STUN 連接對方裝置...";
 
-      laserRAF = requestAnimationFrame(loopLaser);
-    }
-
-    function winLaserGame() {
-      stopLaserLoop();
-      playCorrect();
-      document.body.classList.remove("hell-bg-active");
-      if (inDollBattle) {
-        returnToDollWithHit("laser", "⚡ 同意射線通關！重擊套娃 Boss！");
-        return;
-      }
-      score += 5;
-      scoreText.textContent = score;
-      if (score > bestScore) {
-        bestScore = score;
-        localStorage.setItem(STORAGE_KEY, String(bestScore));
-      }
-      laserScreen.classList.add("hidden");
-      endScreen.classList.remove("hidden");
-      endTitle.textContent = "🎉 恭喜通關「同意射線」Boss 戰！";
-      roastText.textContent = "你成功在最後一刻按下了「同意」！";
-      explainText.textContent = "獎勵：獲得 +5 分加成！您可以再來一局答題，或返回首頁繼續挑戰小遊戲。";
-      finalScore.textContent = score;
-      bestScoreEl.textContent = bestScore;
-      updateHomeUI();
-    }
-
-    /* ==========================================
-       6.5 小遊戲：「捶不同意」（打地鼠地獄版）
-       ========================================== */
-    const whackGrid = document.getElementById("whackGrid");
-    const whackScoreEl = document.getElementById("whackScore");
-    const whackComboEl = document.getElementById("whackCombo");
-    const whackTimeEl = document.getElementById("whackTime");
-    const whackStatusEl = document.getElementById("whackStatus");
-    const whackExitBtn = document.getElementById("whackExitBtn");
-
-    let whackActive = false;
-    let whackScore = 0;
-    let whackCombo = 0;
-    let whackTimeLeft = 25;
-    let whackTimer = null;
-    let whackSpawner = null;
-    const whackHoles = [];
-
-    // 建立 3x3 洞穴
-    for (let i = 0; i < 9; i++) {
-      const hole = document.createElement("button");
-      hole.type = "button";
-      hole.className = "whack-hole";
-      const mole = document.createElement("div");
-      mole.className = "mole";
-      hole.appendChild(mole);
-      whackGrid.appendChild(hole);
-      const state = { hole, mole, type: null, hp: 0, hideTimer: null, flipTimer: null };
-      hole.addEventListener("pointerdown", (e) => {
-        e.preventDefault();
-        hitMole(state);
-      });
-      whackHoles.push(state);
-    }
-
-    function clearMole(state) {
-      if (state.hideTimer) clearTimeout(state.hideTimer);
-      if (state.flipTimer) clearTimeout(state.flipTimer);
-      state.hideTimer = null;
-      state.flipTimer = null;
-      state.type = null;
-      state.hp = 0;
-      state.mole.className = "mole";
-      state.mole.innerHTML = "";
-    }
-
-    function renderMole(state) {
-      const warn = cheatMode && (state.type === "disagree" || state.type === "gold" || state.type === "chameleon-real");
-      if (state.type === "disagree") {
-        state.mole.className = "mole up mole-disagree" + (warn ? " mole-cheat-warn" : "");
-        state.mole.innerHTML = "不同意";
-      } else if (state.type === "agree") {
-        state.mole.className = "mole up mole-agree";
-        state.mole.innerHTML = "同意<div class='mole-sub'>別打我!</div>";
-      } else if (state.type === "chameleon-fake") {
-        state.mole.className = "mole up mole-chameleon-fake";
-        state.mole.innerHTML = "同意?<div class='mole-sub'>等等翻臉</div>";
-      } else if (state.type === "chameleon-real") {
-        state.mole.className = "mole up mole-chameleon-real" + (warn ? " mole-cheat-warn" : "");
-        state.mole.innerHTML = "不同意!<div class='mole-sub'>突襲!</div>";
-      } else if (state.type === "gold") {
-        state.mole.className = "mole up mole-gold" + (warn ? " mole-cheat-warn" : "");
-        state.mole.innerHTML = `👑不同意<div class='mole-sub'>剩 ${state.hp} 下</div>`;
-      }
-    }
-
-    function spawnMole() {
-      if (!whackActive) return;
-      const empty = whackHoles.filter(h => !h.type);
-      if (empty.length === 0) return;
-      const state = empty[Math.floor(Math.random() * empty.length)];
-      const r = Math.random();
-
-      if (r < 0.14) {
-        // 黃金皇冠不同意（連捶 3 下）
-        state.type = "gold";
-        state.hp = 3;
-        renderMole(state);
-        state.hideTimer = setTimeout(() => clearMole(state), 2300);
-      } else if (r < 0.34) {
-        // 變色龍不同意（先假裝同意，0.55 秒後翻面）
-        state.type = "chameleon-fake";
-        state.hp = 1;
-        renderMole(state);
-        state.flipTimer = setTimeout(() => {
-          if (whackActive && state.type === "chameleon-fake") {
-            state.type = "chameleon-real";
-            renderMole(state);
-          }
-        }, 550);
-        state.hideTimer = setTimeout(() => clearMole(state), 1950);
-      } else if (r < 0.56) {
-        // 同意（地雷，打到扣分扣時）
-        state.type = "agree";
-        state.hp = 1;
-        renderMole(state);
-        state.hideTimer = setTimeout(() => clearMole(state), 1400);
-      } else {
-        // 一般不同意
-        state.type = "disagree";
-        state.hp = 1;
-        renderMole(state);
-        state.hideTimer = setTimeout(() => clearMole(state), 1450);
-      }
-    }
-
-    function hitMole(state) {
-      if (!whackActive || !state.type) return;
-
-      if (state.type === "agree" || state.type === "chameleon-fake") {
-        if (cheatMode) {
-          whackStatusEl.textContent = "作弊保護：幫你擋掉一次誤打「同意」！";
-          beep(300, 0.08, "triangle");
-          clearMole(state);
-          return;
+      // 8 秒連線逾時提示
+      connTimeout = setTimeout(() => {
+        if (!remoteConn || !remoteConn.open) {
+          setBadge("⚠️ 連線逾時", "border-rose-400/50 bg-rose-500/15 text-rose-300");
+          statusLog.textContent = "連線逾時：請確認對方已打開遊戲且網路暢通，或點「重試連線」";
         }
-        playWrong();
-        whackCombo = 0;
-        whackScore = Math.max(0, whackScore - 2);
-        whackTimeLeft = Math.max(0, whackTimeLeft - 2);
-        whackStatusEl.textContent = "💥 打到「同意」了！-2 分、-2 秒";
-        appCard.classList.add("shake");
-        setTimeout(() => appCard.classList.remove("shake"), 280);
-        clearMole(state);
-      } else if (state.type === "gold") {
-        state.hp--;
-        if (state.hp > 0) {
-          beep(520 + (3 - state.hp) * 140, 0.08, "square");
-          whackStatusEl.textContent = `👑 繼續捶！黃金不同意還剩 ${state.hp} 下！`;
-          renderMole(state);
-        } else {
-          playCorrect();
-          whackCombo++;
-          whackScore += 5;
-          whackTimeLeft += 2.5;
-          whackStatusEl.textContent = "🎉 爆擊黃金不同意！+5 分、+2.5 秒！";
-          clearMole(state);
-        }
-      } else {
-        playCorrect();
-        whackCombo++;
-        const bonus = state.type === "chameleon-real" ? 2 : 1;
-        whackScore += bonus;
-        whackTimeLeft += 0.4;
-        whackStatusEl.textContent = state.type === "chameleon-real"
-          ? "🔨 識破變色龍不同意！+2 分"
-          : "🔨 捶爆不同意！+1 分";
-        clearMole(state);
-      }
+      }, 8000);
 
-      whackScoreEl.textContent = whackScore;
-      whackComboEl.textContent = whackCombo;
-    }
-
-    function startWhackGame() {
-      ensureAudio();
-      playing = false;
-      clearInterval(timer);
-      stopLaserLoop();
-      stopWhackGame();
-      stopVaseGame();
-      stopSliceGame();
-      stopMineGame();
-
-      whackActive = true;
-      whackScore = 0;
-      whackCombo = 0;
-      whackTimeLeft = 25;
-      whackScoreEl.textContent = "0";
-      whackComboEl.textContent = "0";
-      whackTimeEl.textContent = "25.0";
-      whackStatusEl.textContent = "準備開捶！「不同意」捶爆它，別打到「同意」！";
-
-      startScreen.classList.add("hidden");
-      gameScreen.classList.add("hidden");
-      laserScreen.classList.add("hidden");
-      endScreen.classList.add("hidden");
-      whackScreen.classList.remove("hidden");
-      levelPill.textContent = "小遊戲：捶不同意";
-
-      spawnMole();
-      whackSpawner = setInterval(() => {
-        spawnMole();
-        if (Math.random() < 0.35) spawnMole();
-      }, 620);
-
-      whackTimer = setInterval(() => {
-        whackTimeLeft -= 0.1;
-        if (whackTimeLeft <= 0) {
-          finishWhackGame();
-          return;
-        }
-        whackTimeEl.textContent = whackTimeLeft.toFixed(1);
-      }, 100);
-    }
-
-    function stopWhackGame() {
-      whackActive = false;
-      if (whackTimer) clearInterval(whackTimer);
-      if (whackSpawner) clearInterval(whackSpawner);
-      whackTimer = null;
-      whackSpawner = null;
-      whackHoles.forEach(clearMole);
-    }
-
-    function finishWhackGame() {
-      stopWhackGame();
-      playCorrect();
-      if (inDollBattle) {
-        returnToDollWithHit("whack", "🔨 捶不同意完成！重擊套娃 Boss！");
-        return;
-      }
-      const reward = Math.max(1, Math.floor(whackScore / 4));
-      score += reward;
-      scoreText.textContent = score;
-      if (score > bestScore) {
-        bestScore = score;
-        localStorage.setItem(STORAGE_KEY, String(bestScore));
-      }
-      whackScreen.classList.add("hidden");
-      endScreen.classList.remove("hidden");
-      endTitle.textContent = "🔨 「捶不同意」時間到！";
-      roastText.textContent = `你總共捶爆了 ${whackScore} 分的「不同意」！`;
-      explainText.textContent = `獎勵：主遊戲分數 +${reward} 分。隨時可回首頁再次發洩！`;
-      finalScore.textContent = score;
-      bestScoreEl.textContent = bestScore;
-      updateHomeUI();
-    }
-
-    whackExitBtn.addEventListener("click", showHome);
-
-    /* ==========================================
-       6.6 小遊戲：「同意砸罐」（無盡墓碑版）
-       ========================================== */
-    const vaseBoard = document.getElementById("vaseBoard");
-    const vaseRoundEl = document.getElementById("vaseRound");
-    const vaseEndlessTagEl = document.getElementById("vaseEndlessTag");
-    const vaseJarsLeftEl = document.getElementById("vaseJarsLeft");
-    const vaseCoinsEl = document.getElementById("vaseCoins");
-    const vaseAtkEl = document.getElementById("vaseAtk");
-    const vasePointsEl = document.getElementById("vasePoints");
-    const vaseStatusEl = document.getElementById("vaseStatus");
-    const vaseBuyAtkBtn = document.getElementById("vaseBuyAtkBtn");
-    const vaseClearBtn = document.getElementById("vaseClearBtn");
-    const vaseExitBtn = document.getElementById("vaseExitBtn");
-
-    let vaseActive = false;
-    let vaseRound = 1;
-    let vaseCoins = 0;
-    let vaseAtk = 1;
-    let vasePoints = 0;
-    let vaseKills = 0;
-    let vaseTombTimer = null;
-    const VASE_ROWS = 4;
-    const VASE_COLS = 4;
-    let vaseGrid = [];
-    let activeTombs = [];
-
-    function initVaseRound(roundNum) {
-      vaseRound = roundNum;
-      vaseGrid = [];
-      activeTombs = [false, false, false, false];
-      const baseHp = 1 + Math.floor((roundNum - 1) * 1.5);
-
-      for (let r = 0; r < VASE_ROWS; r++) {
-        const row = [];
-        for (let c = 0; c < VASE_COLS; c++) {
-          row.push({ kind: "jar", hp: 1, maxHp: 1, reward: null });
-        }
-        vaseGrid.push(row);
-      }
-
-      // 剛開始隨機在少數罐子放入「同意」好康（給錢 / 攻擊）
-      let agreeCount = Math.min(4, 2 + Math.floor(roundNum / 2));
-      while (agreeCount > 0) {
-        const rr = Math.floor(Math.random() * VASE_ROWS);
-        const cc = Math.floor(Math.random() * VASE_COLS);
-        if (!vaseGrid[rr][cc].reward) {
-          vaseGrid[rr][cc].reward = Math.random() < 0.5 ? "coin" : "atk";
-          agreeCount--;
-        }
-      }
-
-      // 儲存每隻不同意的預期血量
-      vaseGrid.baseHp = baseHp;
-      renderVaseBoard();
-    }
-
-    function countJars() {
-      let n = 0;
-      for (let r = 0; r < VASE_ROWS; r++) {
-        for (let c = 0; c < VASE_COLS; c++) {
-          if (vaseGrid[r][c].kind === "jar") n++;
-        }
-      }
-      return n;
-    }
-
-    function renderVaseBoard() {
-      vaseBoard.innerHTML = "";
-      for (let r = 0; r < VASE_ROWS; r++) {
-        const rowEl = document.createElement("div");
-        rowEl.className = "vase-row";
-
-        for (let c = 0; c < VASE_COLS; c++) {
-          const cell = vaseGrid[r][c];
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "vase-cell";
-
-          if (cell.kind === "jar") {
-            btn.classList.add("is-jar");
-            btn.innerHTML = `<span class="vase-emoji">🏺</span><span class="vase-sub">砸破</span>`;
-            if (cheatMode && cell.reward) {
-              btn.innerHTML = `<span class="vase-emoji">🏺</span><span class="vase-sub" style="color:#86efac;">同意!</span>`;
-            }
-          } else if (cell.kind === "agree") {
-            btn.classList.add("is-agree");
-            btn.innerHTML = cell.reward === "coin"
-              ? `<span class="vase-emoji">💰</span><span class="vase-sub">同意+錢</span>`
-              : `<span class="vase-emoji">⚔️</span><span class="vase-sub">同意+攻</span>`;
-          } else if (cell.kind === "disagree") {
-            btn.classList.add("is-disagree");
-            btn.innerHTML = `<span class="vase-emoji">😡</span><span class="vase-sub">不同意 ${cell.hp}/${cell.maxHp}</span>`;
-          } else {
-            btn.classList.add("is-empty");
-            btn.innerHTML = `<span class="vase-sub">空</span>`;
-          }
-
-          btn.addEventListener("click", () => clickVaseCell(r, c));
-          rowEl.appendChild(btn);
-        }
-
-        const tomb = document.createElement("div");
-        tomb.className = "tombstone" + (activeTombs[r] ? " active" : "");
-        tomb.innerHTML = activeTombs[r]
-          ? `<span>🪦</span><span>啟動中!</span>`
-          : `<span>🪦</span><span>墓碑 ${r + 1}</span>`;
-        rowEl.appendChild(tomb);
-        vaseBoard.appendChild(rowEl);
-      }
-
-      vaseRoundEl.textContent = vaseRound;
-      vaseEndlessTagEl.textContent = vaseRound >= 2 ? "（無盡版）" : "";
-      vaseJarsLeftEl.textContent = countJars();
-      vaseCoinsEl.textContent = vaseCoins;
-      vaseAtkEl.textContent = vaseAtk;
-      vasePointsEl.textContent = vasePoints;
-    }
-
-    function activateRandomTomb() {
-      const inactiveRows = [];
-      for (let r = 0; r < VASE_ROWS; r++) {
-        if (!activeTombs[r]) inactiveRows.push(r);
-      }
-      if (inactiveRows.length === 0) return;
-      const pick = inactiveRows[Math.floor(Math.random() * inactiveRows.length)];
-      activeTombs[pick] = true;
-      vaseStatusEl.textContent = `🪦 警告！「同意」啟動了第 ${pick + 1} 列的墓碑，會冒出不同意！`;
-      beep(240, 0.16, "sawtooth");
-      renderVaseBoard();
-    }
-
-    function spawnFromActiveTombs() {
-      if (!vaseActive) return;
-      const activeRows = [];
-      for (let r = 0; r < VASE_ROWS; r++) {
-        if (activeTombs[r]) activeRows.push(r);
-      }
-      if (activeRows.length === 0) return;
-      const r = activeRows[Math.floor(Math.random() * activeRows.length)];
-      const empties = [];
-      for (let c = 0; c < VASE_COLS; c++) {
-        if (vaseGrid[r][c].kind === "empty") empties.push(c);
-      }
-      if (empties.length === 0) return;
-      const c = empties[Math.floor(Math.random() * empties.length)];
-      const hp = (vaseGrid.baseHp || 1) + (vaseRound >= 2 ? 1 : 0);
-      vaseGrid[r][c] = { kind: "disagree", hp, maxHp: hp, reward: null };
-      renderVaseBoard();
-    }
-
-    function checkVaseRoundClear() {
-      if (countJars() === 0) {
-        playCorrect();
-        const nextRound = vaseRound + 1;
-        vasePoints += 5;
-        vaseCoins += 3;
-        vaseStatusEl.textContent = nextRound === 2
-          ? "🎉 砸破所有罐子！開啟第 2 輪（無盡版）！積分 +5、金幣 +3！"
-          : `🎉 第 ${vaseRound} 輪清空！進入第 ${nextRound} 輪（無盡版）！`;
-        initVaseRound(nextRound);
-      }
-    }
-
-    function clickVaseCell(r, c) {
-      if (!vaseActive) return;
-      const cell = vaseGrid[r][c];
-
-      if (cell.kind === "jar") {
-        beep(380, 0.08, "triangle");
-        if (cell.reward) {
-          cell.kind = "agree";
-          vaseStatusEl.textContent = cell.reward === "coin"
-            ? "✨ 砸出「同意」好康！快點擊領取金幣！"
-            : "✨ 砸出「同意」強化！快點擊提升攻擊力！";
-        } else {
-          const hp = vaseGrid.baseHp || 1;
-          cell.kind = "disagree";
-          cell.hp = hp;
-          cell.maxHp = hp;
-          vaseStatusEl.textContent = "💥 砸出「不同意」了！快攻擊打爆它！";
-          if (Math.random() < 0.22) {
-            activateRandomTomb();
-          }
-        }
-        renderVaseBoard();
-        checkVaseRoundClear();
-      } else if (cell.kind === "agree") {
-        playCorrect();
-        if (cell.reward === "coin") {
-          const gain = 3 + Math.floor(Math.random() * 3);
-          vaseCoins += gain;
-          vaseStatusEl.textContent = `💰 收到「同意」贊助：+${gain} 金幣！`;
-        } else {
-          vaseAtk += 1;
-          vaseStatusEl.textContent = `⚔️ 收到「同意」加持：攻擊力 +1（目前 ${vaseAtk}）！`;
-        }
-        vaseGrid[r][c] = { kind: "empty", hp: 0, maxHp: 0, reward: null };
-        renderVaseBoard();
-      } else if (cell.kind === "disagree") {
-        const dmg = cheatMode ? 999 : vaseAtk;
-        cell.hp -= dmg;
-        if (cell.hp <= 0) {
-          playCorrect();
-          vaseKills++;
-          vaseCoins += 1;
-          if (vaseKills % 2 === 0 || vaseRound >= 2) {
-            vasePoints += 2;
-          } else {
-            vasePoints += 1;
-          }
-          vaseGrid[r][c] = { kind: "empty", hp: 0, maxHp: 0, reward: null };
-          vaseStatusEl.textContent = "🔨 消滅不同意！+1 金幣、獲得積分！";
-        } else {
-          beep(220, 0.06, "square");
-          vaseStatusEl.textContent = `⚔️ 造成 ${dmg} 傷害，不同意剩 ${cell.hp} HP！`;
-        }
-        renderVaseBoard();
-      }
-    }
-
-    function startVaseGame() {
-      ensureAudio();
-      playing = false;
-      clearInterval(timer);
-      stopLaserLoop();
-      stopWhackGame();
-      stopVaseGame();
-      stopSliceGame();
-      stopMineGame();
-
-      vaseActive = true;
-      vaseCoins = 0;
-      vaseAtk = 1;
-      vasePoints = 0;
-      vaseKills = 0;
-
-      startScreen.classList.add("hidden");
-      gameScreen.classList.add("hidden");
-      laserScreen.classList.add("hidden");
-      whackScreen.classList.add("hidden");
-      endScreen.classList.add("hidden");
-      vaseScreen.classList.remove("hidden");
-      levelPill.textContent = "小遊戲：同意砸罐";
-
-      initVaseRound(1);
-      // 每 3.8 秒從啟動的墓碑冒出一隻不同意
-      vaseTombTimer = setInterval(spawnFromActiveTombs, 3800);
-    }
-
-    function stopVaseGame() {
-      vaseActive = false;
-      if (vaseTombTimer) clearInterval(vaseTombTimer);
-      vaseTombTimer = null;
-    }
-
-    function finishVaseGame() {
-      stopVaseGame();
-      playCorrect();
-      if (inDollBattle) {
-        returnToDollWithHit("vase", "🏺 同意砸罐結算！重擊套娃 Boss！");
-        return;
-      }
-      const reward = Math.max(0, Math.floor(vasePoints / 3));
-      score += reward;
-      scoreText.textContent = score;
-      if (score > bestScore) {
-        bestScore = score;
-        localStorage.setItem(STORAGE_KEY, String(bestScore));
-      }
-      vaseScreen.classList.add("hidden");
-      endScreen.classList.remove("hidden");
-      endTitle.textContent = `🏺 「同意砸罐」第 ${vaseRound} 輪結算！`;
-      roastText.textContent = `共消滅 ${vaseKills} 隻不同意，累積 ${vasePoints} 積分！`;
-      explainText.textContent = `積分換算獎勵：主遊戲分數 +${reward} 分（可用於解鎖更後面的小遊戲）。`;
-      finalScore.textContent = score;
-      bestScoreEl.textContent = bestScore;
-      updateHomeUI();
-    }
-
-    vaseBuyAtkBtn.addEventListener("click", () => {
-      if (!vaseActive) return;
-      if (vaseCoins >= 5) {
-        vaseCoins -= 5;
-        vaseAtk += 1;
-        playCorrect();
-        vaseStatusEl.textContent = `⚔️ 強化成功！攻擊力提升至 ${vaseAtk}！`;
-        renderVaseBoard();
-      } else {
-        playWrong();
-        vaseStatusEl.textContent = "金幣不足！需要 5 金幣才能升級攻擊力。";
-      }
-    });
-
-    vaseClearBtn.addEventListener("click", () => {
-      if (!vaseActive) return;
-      if (vaseCoins >= 8) {
-        vaseCoins -= 8;
-        let cleared = 0;
-        for (let r = 0; r < VASE_ROWS; r++) {
-          for (let c = 0; c < VASE_COLS; c++) {
-            if (vaseGrid[r][c].kind === "disagree") {
-              vaseGrid[r][c] = { kind: "empty", hp: 0, maxHp: 0, reward: null };
-              cleared++;
-              vaseKills++;
-              vasePoints += 2;
-            }
-          }
-        }
-        playCorrect();
-        vaseStatusEl.textContent = cleared > 0
-          ? `💣 全場同意掃射！一次消滅 ${cleared} 隻不同意！`
-          : "💣 掃射完畢，目前場上沒有不同意。";
-        renderVaseBoard();
-      } else {
-        playWrong();
-        vaseStatusEl.textContent = "金幣不足！需要 8 金幣才能發動掃射。";
-      }
-    });
-
-    vaseExitBtn.addEventListener("click", finishVaseGame);
-
-    /* ==========================================
-       6.7 小遊戲：「同意切不同意」（忍者切水果地獄版）
-       ========================================== */
-    const sliceCanvas = document.getElementById("sliceCanvas");
-    const sliceCtx = sliceCanvas.getContext("2d");
-    const sliceScoreEl = document.getElementById("sliceScore");
-    const sliceComboEl = document.getElementById("sliceCombo");
-    const sliceLivesEl = document.getElementById("sliceLives");
-    const sliceTimeEl = document.getElementById("sliceTime");
-    const sliceStatusEl = document.getElementById("sliceStatus");
-    const sliceExitBtn = document.getElementById("sliceExitBtn");
-
-    let sliceActive = false;
-    let sliceRAF = null;
-    let sliceTimer = null;
-    let sliceSpawnTimer = null;
-    let sliceScore = 0;
-    let sliceCombo = 0;
-    let sliceLives = 3;
-    let sliceTimeLeft = 30;
-    let sliceItems = [];
-    let sliceParticles = [];
-    let sliceTrail = [];
-    let slicePointerDown = false;
-    let sliceLastPos = null;
-
-    function getSlicePos(e) {
-      const rect = sliceCanvas.getBoundingClientRect();
-      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-      return {
-        x: ((clientX - rect.left) / rect.width) * sliceCanvas.width,
-        y: ((clientY - rect.top) / rect.height) * sliceCanvas.height
-      };
-    }
-
-    function spawnSliceItem() {
-      if (!sliceActive) return;
-      const r = Math.random();
-      const fromX = 70 + Math.random() * (sliceCanvas.width - 140);
-      const vx = (sliceCanvas.width / 2 - fromX) * (0.008 + Math.random() * 0.008) + (Math.random() - 0.5) * 1.6;
-      if (r < 0.12) {
-        // 巨型不同意 Boss（連切 5 刀）
-        sliceItems.push({
-          kind: "boss",
-          x: fromX,
-          y: sliceCanvas.height + 44,
-          vx: vx * 0.6,
-          vy: -(8.2 + Math.random() * 1.0),
-          radius: 46,
-          hp: 5,
-          maxHp: 5,
-          rot: 0,
-          vrot: 0.03,
-          hitCooldown: 0
-        });
-      } else if (r < 0.34) {
-        // 綠色同意炸彈（切到扣命）
-        sliceItems.push({
-          kind: "agree",
-          x: fromX,
-          y: sliceCanvas.height + 30,
-          vx,
-          vy: -(9.6 + Math.random() * 2.2),
-          radius: 26,
-          hp: 1,
-          maxHp: 1,
-          rot: 0,
-          vrot: (Math.random() - 0.5) * 0.08,
-          hitCooldown: 0
-        });
-      } else {
-        // 紅色不同意
-        sliceItems.push({
-          kind: "disagree",
-          x: fromX,
-          y: sliceCanvas.height + 30,
-          vx,
-          vy: -(9.8 + Math.random() * 2.4),
-          radius: 28,
-          hp: 1,
-          maxHp: 1,
-          rot: 0,
-          vrot: (Math.random() - 0.5) * 0.1,
-          hitCooldown: 0
-        });
-      }
-    }
-
-    function addSliceParticles(x, y, color, count = 10) {
-      for (let i = 0; i < count; i++) {
-        const ang = Math.random() * Math.PI * 2;
-        const spd = 2 + Math.random() * 4.5;
-        sliceParticles.push({
-          x,
-          y,
-          vx: Math.cos(ang) * spd,
-          vy: Math.sin(ang) * spd - 1.5,
-          life: 1,
-          color,
-          size: 3 + Math.random() * 4
-        });
-      }
-    }
-
-    function checkSliceHit(p1, p2) {
-      if (!sliceActive) return;
-      let hitCount = 0;
-      const now = performance.now();
-
-      for (let i = sliceItems.length - 1; i >= 0; i--) {
-        const item = sliceItems[i];
-        if (item.hitCooldown > now) continue;
-        const dist = pointToSegmentDist(item.x, item.y, p1.x, p1.y, p2.x, p2.y);
-        if (dist <= item.radius + 8) {
-          if (item.kind === "agree") {
-            if (cheatMode) {
-              item.hitCooldown = now + 300;
-              sliceStatusEl.textContent = "作弊保護：自動避開「同意」炸彈！";
-              beep(320, 0.08, "triangle");
-              continue;
-            }
-            playWrong();
-            sliceLives--;
-            sliceCombo = 0;
-            sliceLivesEl.textContent = "❤️".repeat(Math.max(0, sliceLives)) || "💀";
-            sliceComboEl.textContent = "0";
-            sliceStatusEl.textContent = "💥 切到「同意」炸彈了！生命 -1！";
-            addSliceParticles(item.x, item.y, "#34d399", 18);
-            sliceItems.splice(i, 1);
-            appCard.classList.add("shake");
-            setTimeout(() => appCard.classList.remove("shake"), 280);
-            if (sliceLives <= 0) {
-              finishSliceGame("生命歸零！誤切太多「同意」炸彈！");
-              return;
-            }
-          } else if (item.kind === "boss") {
-            item.hp--;
-            item.hitCooldown = now + 110;
-            hitCount++;
-            addSliceParticles(item.x, item.y, "#f472b6", 10);
-            if (item.hp <= 0) {
-              playCorrect();
-              sliceScore += 10;
-              sliceCombo += 2;
-              sliceStatusEl.textContent = "👑 巨型不同意 Boss 斬殺！狂噴 +10 分！";
-              addSliceParticles(item.x, item.y, "#facc15", 26);
-              sliceItems.splice(i, 1);
-            } else {
-              beep(520 + (5 - item.hp) * 90, 0.07, "square");
-              sliceStatusEl.textContent = `⚔️ 瘋狂連斬 Boss！還差 ${item.hp} 刀！`;
-            }
-          } else {
-            playCorrect();
-            hitCount++;
-            sliceScore += 1;
-            sliceCombo++;
-            addSliceParticles(item.x, item.y, "#fb7185", 12);
-            sliceItems.splice(i, 1);
-          }
-        }
-      }
-
-      if (hitCount >= 2) {
-        sliceScore += hitCount;
-        sliceStatusEl.textContent = `🔥 COMBO 連切 ×${hitCount}！額外 +${hitCount} 分！`;
-        beep(880, 0.1, "triangle");
-      }
-      sliceScoreEl.textContent = sliceScore;
-      sliceComboEl.textContent = sliceCombo;
-    }
-
-    function loopSlice() {
-      if (!sliceActive) return;
-
-      sliceCtx.fillStyle = "#020617";
-      sliceCtx.fillRect(0, 0, sliceCanvas.width, sliceCanvas.height);
-
-      // 背景暗格
-      sliceCtx.strokeStyle = "rgba(168, 85, 247, 0.09)";
-      sliceCtx.lineWidth = 1;
-      for (let x = 0; x < sliceCanvas.width; x += 40) {
-        sliceCtx.beginPath(); sliceCtx.moveTo(x, 0); sliceCtx.lineTo(x, sliceCanvas.height); sliceCtx.stroke();
-      }
-      for (let y = 0; y < sliceCanvas.height; y += 40) {
-        sliceCtx.beginPath(); sliceCtx.moveTo(0, y); sliceCtx.lineTo(sliceCanvas.width, y); sliceCtx.stroke();
-      }
-
-      // 更新與繪製飛起的方塊
-      const g = 0.22;
-      for (let i = sliceItems.length - 1; i >= 0; i--) {
-        const item = sliceItems[i];
-        item.x += item.vx;
-        item.y += item.vy;
-        item.vy += g;
-        item.rot += item.vrot;
-
-        if (item.y > sliceCanvas.height + 70 && item.vy > 0) {
-          sliceItems.splice(i, 1);
-          continue;
-        }
-
-        sliceCtx.save();
-        sliceCtx.translate(item.x, item.y);
-        sliceCtx.rotate(item.rot);
-        if (item.kind === "disagree") {
-          sliceCtx.fillStyle = "#e11d48";
-          sliceCtx.shadowColor = "#fb7185";
-          sliceCtx.shadowBlur = 12;
-          sliceCtx.beginPath();
-          sliceCtx.arc(0, 0, item.radius, 0, Math.PI * 2);
-          sliceCtx.fill();
-          sliceCtx.fillStyle = "#fff";
-          sliceCtx.font = "bold 12px sans-serif";
-          sliceCtx.textAlign = "center";
-          sliceCtx.fillText("不同意", 0, 4);
-        } else if (item.kind === "agree") {
-          sliceCtx.fillStyle = "#10b981";
-          sliceCtx.shadowColor = "#34d399";
-          sliceCtx.shadowBlur = 12;
-          sliceCtx.beginPath();
-          sliceCtx.arc(0, 0, item.radius, 0, Math.PI * 2);
-          sliceCtx.fill();
-          sliceCtx.strokeStyle = "#fde047";
-          sliceCtx.lineWidth = 2;
-          sliceCtx.stroke();
-          sliceCtx.fillStyle = "#fff";
-          sliceCtx.font = "bold 11px sans-serif";
-          sliceCtx.textAlign = "center";
-          sliceCtx.fillText("同意💣", 0, 4);
-        } else {
-          sliceCtx.fillStyle = "#9333ea";
-          sliceCtx.shadowColor = "#facc15";
-          sliceCtx.shadowBlur = 18;
-          sliceCtx.beginPath();
-          sliceCtx.arc(0, 0, item.radius, 0, Math.PI * 2);
-          sliceCtx.fill();
-          sliceCtx.strokeStyle = "#fef08a";
-          sliceCtx.lineWidth = 3;
-          sliceCtx.stroke();
-          sliceCtx.fillStyle = "#fff";
-          sliceCtx.font = "bold 14px sans-serif";
-          sliceCtx.textAlign = "center";
-          sliceCtx.fillText("不同意", 0, -2);
-          sliceCtx.font = "bold 12px sans-serif";
-          sliceCtx.fillStyle = "#fde047";
-          sliceCtx.fillText(`剩 ${item.hp} 刀`, 0, 16);
-        }
-        sliceCtx.restore();
-      }
-
-      // 粒子爆裂特效
-      for (let i = sliceParticles.length - 1; i >= 0; i--) {
-        const p = sliceParticles[i];
-        p.x += p.vx;
-        p.y += p.vy;
-        p.vy += 0.14;
-        p.life -= 0.04;
-        if (p.life <= 0) {
-          sliceParticles.splice(i, 1);
-          continue;
-        }
-        sliceCtx.globalAlpha = p.life;
-        sliceCtx.fillStyle = p.color;
-        sliceCtx.beginPath();
-        sliceCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-        sliceCtx.fill();
-        sliceCtx.globalAlpha = 1;
-      }
-
-      // 繪製刀光軌跡
-      if (sliceTrail.length > 1) {
-        sliceCtx.save();
-        sliceCtx.lineCap = "round";
-        for (let i = 1; i < sliceTrail.length; i++) {
-          const prev = sliceTrail[i - 1];
-          const curr = sliceTrail[i];
-          const alpha = i / sliceTrail.length;
-          sliceCtx.strokeStyle = `rgba(250, 204, 21, ${alpha})`;
-          sliceCtx.lineWidth = alpha * 8;
-          sliceCtx.beginPath();
-          sliceCtx.moveTo(prev.x, prev.y);
-          sliceCtx.lineTo(curr.x, curr.y);
-          sliceCtx.stroke();
-        }
-        sliceCtx.restore();
-      }
-      if (sliceTrail.length > 10) sliceTrail.shift();
-      if (!slicePointerDown && sliceTrail.length > 0) sliceTrail.shift();
-
-      sliceRAF = requestAnimationFrame(loopSlice);
-    }
-
-    function startSliceGame() {
-      ensureAudio();
-      playing = false;
-      clearInterval(timer);
-      stopLaserLoop();
-      stopWhackGame();
-      stopVaseGame();
-      stopSliceGame();
-      stopMineGame();
-
-      sliceActive = true;
-      sliceScore = 0;
-      sliceCombo = 0;
-      sliceLives = 3;
-      sliceTimeLeft = 30;
-      sliceItems = [];
-      sliceParticles = [];
-      sliceTrail = [];
-      slicePointerDown = false;
-      sliceLastPos = null;
-
-      sliceScoreEl.textContent = "0";
-      sliceComboEl.textContent = "0";
-      sliceLivesEl.textContent = "❤️❤️❤️";
-      sliceTimeEl.textContent = "30.0";
-      sliceStatusEl.textContent = "滑動滑鼠 / 手指劈開「不同意」！千萬別切到「同意」炸彈！";
-
-      startScreen.classList.add("hidden");
-      gameScreen.classList.add("hidden");
-      laserScreen.classList.add("hidden");
-      whackScreen.classList.add("hidden");
-      vaseScreen.classList.add("hidden");
-      endScreen.classList.add("hidden");
-      sliceScreen.classList.remove("hidden");
-      levelPill.textContent = "小遊戲：同意切不同意";
-
-      spawnSliceItem();
-      sliceSpawnTimer = setInterval(() => {
-        spawnSliceItem();
-        if (Math.random() < 0.45) spawnSliceItem();
-      }, 950);
-
-      sliceTimer = setInterval(() => {
-        sliceTimeLeft -= 0.1;
-        if (sliceTimeLeft <= 0) {
-          finishSliceGame("⏱️ 時間到！刀法精湛！");
-          return;
-        }
-        sliceTimeEl.textContent = sliceTimeLeft.toFixed(1);
-      }, 100);
-
-      loopSlice();
-    }
-
-    function stopSliceGame() {
-      sliceActive = false;
-      if (sliceRAF) cancelAnimationFrame(sliceRAF);
-      if (sliceTimer) clearInterval(sliceTimer);
-      if (sliceSpawnTimer) clearInterval(sliceSpawnTimer);
-      sliceRAF = null;
-      sliceTimer = null;
-      sliceSpawnTimer = null;
-    }
-
-    function finishSliceGame(titleText = "✂️ 「同意切不同意」結算！") {
-      stopSliceGame();
-      playCorrect();
-      if (inDollBattle) {
-        returnToDollWithHit("slice", "✂️ 同意切不同意完成！重擊套娃 Boss！");
-        return;
-      }
-      const reward = Math.max(1, Math.floor(sliceScore / 5));
-      score += reward;
-      scoreText.textContent = score;
-      if (score > bestScore) {
-        bestScore = score;
-        localStorage.setItem(STORAGE_KEY, String(bestScore));
-      }
-      sliceScreen.classList.add("hidden");
-      endScreen.classList.remove("hidden");
-      endTitle.textContent = titleText;
-      roastText.textContent = `你的刀法拿下了 ${sliceScore} 分！`;
-      explainText.textContent = `獎勵：主遊戲分數 +${reward} 分！隨時可回首頁繼續挑戰。`;
-      finalScore.textContent = score;
-      bestScoreEl.textContent = bestScore;
-      updateHomeUI();
-    }
-
-    sliceCanvas.addEventListener("pointerdown", (e) => {
-      if (!sliceActive) return;
-      slicePointerDown = true;
-      const pos = getSlicePos(e);
-      sliceLastPos = pos;
-      sliceTrail = [pos];
-    });
-    sliceCanvas.addEventListener("pointermove", (e) => {
-      if (!sliceActive || !slicePointerDown) return;
-      const pos = getSlicePos(e);
-      sliceTrail.push(pos);
-      if (sliceLastPos) checkSliceHit(sliceLastPos, pos);
-      sliceLastPos = pos;
-    });
-    sliceCanvas.addEventListener("pointerup", () => { slicePointerDown = false; sliceLastPos = null; });
-    sliceCanvas.addEventListener("pointerleave", () => { slicePointerDown = false; sliceLastPos = null; });
-    sliceExitBtn.addEventListener("click", () => finishSliceGame());
-
-    /* ==========================================
-       6.8 小遊戲：「同意掃雷」（挖到同意才過關 + 像素報答案）
-       ========================================== */
-    const mineGridEl = document.getElementById("mineGrid");
-    const mineCountEl = document.getElementById("mineCount");
-    const mineFlagCountEl = document.getElementById("mineFlagCount");
-    const minePixelCheatEl = document.getElementById("minePixelCheat");
-    const mineDigModeBtn = document.getElementById("mineDigModeBtn");
-    const mineFlagModeBtn = document.getElementById("mineFlagModeBtn");
-    const mineStatusEl = document.getElementById("mineStatus");
-    const mineExitBtn = document.getElementById("mineExitBtn");
-
-    const MINE_SIZE = 6;
-    const MINE_TOTAL = 8;
-    let mineActive = false;
-    let mineFlagMode = false;
-    let mineBoard = [];
-    let mineAgreePos = { r: 0, c: 0 };
-
-    function setMineMode(isFlag) {
-      mineFlagMode = isFlag;
-      mineDigModeBtn.classList.toggle("active", !isFlag);
-      mineFlagModeBtn.classList.toggle("active", isFlag);
-    }
-
-    function updateMinePixelCheat() {
-      if (!mineActive || !cheatMode) {
-        minePixelCheatEl.classList.remove("active");
-        minePixelCheatEl.textContent = "";
-        return;
-      }
-      minePixelCheatEl.classList.add("active");
-      const lines = [
-        `[PIXEL RADAR] 掃雷答案 (■安全 ✕不同意 ★同意)`
-      ];
-      for (let r = 0; r < MINE_SIZE; r++) {
-        let rowStr = `${r + 1}: `;
-        for (let c = 0; c < MINE_SIZE; c++) {
-          const cell = mineBoard[r][c];
-          if (cell.isAgree) rowStr += "★ ";
-          else if (cell.isMine) rowStr += "✕ ";
-          else rowStr += "■ ";
-        }
-        lines.push(rowStr);
-      }
-      lines.push(`> 目標「同意」座標：第 ${mineAgreePos.r + 1} 列、第 ${mineAgreePos.c + 1} 欄`);
-      minePixelCheatEl.textContent = lines.join("\n");
-    }
-
-    function countAdjacentMines(r, c) {
-      let count = 0;
-      for (let dr = -1; dr <= 1; dr++) {
-        for (let dc = -1; dc <= 1; dc++) {
-          if (dr === 0 && dc === 0) continue;
-          const nr = r + dr;
-          const nc = c + dc;
-          if (nr >= 0 && nr < MINE_SIZE && nc >= 0 && nc < MINE_SIZE && mineBoard[nr][nc].isMine) {
-            count++;
-          }
-        }
-      }
-      return count;
-    }
-
-    function renderMineBoard() {
-      mineGridEl.innerHTML = "";
-      let flags = 0;
-      for (let r = 0; r < MINE_SIZE; r++) {
-        for (let c = 0; c < MINE_SIZE; c++) {
-          const cell = mineBoard[r][c];
-          if (cell.flagged) flags++;
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "mine-cell";
-
-          if (cell.revealed) {
-            btn.classList.add("revealed");
-            if (cell.isAgree) {
-              btn.classList.add("is-agree-found");
-              btn.textContent = "✅";
-            } else if (cell.isMine) {
-              btn.classList.add("is-boom");
-              btn.textContent = "💥";
-            } else {
-              const adj = cell.adj;
-              btn.textContent = adj > 0 ? String(adj) : "";
-              const numColors = ["", "#38bdf8", "#4ade80", "#facc15", "#fb923c", "#f87171", "#e879f9"];
-              if (adj > 0) btn.style.color = numColors[adj] || "#fff";
-            }
-          } else if (cell.flagged) {
-            btn.classList.add("flagged");
-            btn.textContent = "🚩";
-          }
-
-          btn.addEventListener("click", () => handleMineClick(r, c, false));
-          btn.addEventListener("contextmenu", (e) => {
-            e.preventDefault();
-            handleMineClick(r, c, true);
-          });
-          mineGridEl.appendChild(btn);
-        }
-      }
-      mineFlagCountEl.textContent = flags;
-      mineCountEl.textContent = MINE_TOTAL;
-    }
-
-    function revealEmptyNeighbors(r, c) {
-      const queue = [[r, c]];
-      while (queue.length > 0) {
-        const [cr, cc] = queue.shift();
-        for (let dr = -1; dr <= 1; dr++) {
-          for (let dc = -1; dc <= 1; dc++) {
-            const nr = cr + dr;
-            const nc = cc + dc;
-            if (nr < 0 || nr >= MINE_SIZE || nc < 0 || nc >= MINE_SIZE) continue;
-            const neighbor = mineBoard[nr][nc];
-            if (neighbor.revealed || neighbor.flagged || neighbor.isMine || neighbor.isAgree) continue;
-            neighbor.revealed = true;
-            if (neighbor.adj === 0) queue.push([nr, nc]);
-          }
-        }
-      }
-    }
-
-    function handleMineClick(r, c, forceFlag) {
-      if (!mineActive) return;
-      const cell = mineBoard[r][c];
-      if (cell.revealed) return;
-
-      if (forceFlag || mineFlagMode) {
-        cell.flagged = !cell.flagged;
-        beep(cell.flagged ? 520 : 340, 0.06, "triangle");
-        renderMineBoard();
-        return;
-      }
-
-      if (cell.flagged) return;
-      cell.revealed = true;
-
-      if (cell.isAgree) {
-        playCorrect();
-        renderMineBoard();
-        mineActive = false;
-        if (inDollBattle) {
-          mineStatusEl.textContent = "🎉 挖到「同意」！準備返回重擊套娃 Boss！";
-          setTimeout(() => {
-            returnToDollWithHit("mine", "💣 同意掃雷通關！重擊套娃 Boss！");
-          }, 550);
-          return;
-        }
-        score += 6;
-        scoreText.textContent = score;
-        if (score > bestScore) {
-          bestScore = score;
-          localStorage.setItem(STORAGE_KEY, String(bestScore));
-        }
-        mineStatusEl.textContent = "🎉 挖到「✅ 同意」了！過關獎勵 +6 分！";
-        setTimeout(() => {
-          mineScreen.classList.add("hidden");
-          endScreen.classList.remove("hidden");
-          endTitle.textContent = "💣 「同意掃雷」成功通關！";
-          roastText.textContent = "你成功避開「不同意」地雷，挖出唯一的「同意」！";
-          explainText.textContent = "獎勵：主遊戲分數 +6 分！可回首頁繼續挑戰。";
-          finalScore.textContent = score;
-          bestScoreEl.textContent = bestScore;
-          updateHomeUI();
-        }, 650);
-        return;
-      }
-
-      if (cell.isMine) {
-        playWrong();
-        for (let rr = 0; rr < MINE_SIZE; rr++) {
-          for (let cc = 0; cc < MINE_SIZE; cc++) {
-            if (mineBoard[rr][cc].isMine) mineBoard[rr][cc].revealed = true;
-          }
-        }
-        renderMineBoard();
-        mineActive = false;
-        appCard.classList.add("shake");
-        setTimeout(() => appCard.classList.remove("shake"), 350);
-        mineStatusEl.textContent = "💥 踩到「不同意」地雷了！";
-        setTimeout(() => {
-          gameOver("踩到「不同意」地雷！", "掃雷必須避開所有「不同意」地雷，找到並翻開唯一的「✅ 同意」才能過關。（作弊模式會開啟像素雷達報座標！）");
-        }, 650);
-        return;
-      }
-
-      beep(460, 0.06, "triangle");
-      if (cell.adj === 0) {
-        revealEmptyNeighbors(r, c);
-      }
-      renderMineBoard();
-    }
-
-    function startMineGame() {
-      ensureAudio();
-      playing = false;
-      clearInterval(timer);
-      stopLaserLoop();
-      stopWhackGame();
-      stopVaseGame();
-      stopSliceGame();
-      stopMineGame();
-
-      mineActive = true;
-      setMineMode(false);
-      mineBoard = [];
-      for (let r = 0; r < MINE_SIZE; r++) {
-        const row = [];
-        for (let c = 0; c < MINE_SIZE; c++) {
-          row.push({ isMine: false, isAgree: false, revealed: false, flagged: false, adj: 0 });
-        }
-        mineBoard.push(row);
-      }
-
-      // 隨機放 1 顆「同意」通關格
-      mineAgreePos = {
-        r: Math.floor(Math.random() * MINE_SIZE),
-        c: Math.floor(Math.random() * MINE_SIZE)
-      };
-      mineBoard[mineAgreePos.r][mineAgreePos.c].isAgree = true;
-
-      // 隨機放 8 顆「不同意」地雷（避開「同意」）
-      let placed = 0;
-      while (placed < MINE_TOTAL) {
-        const rr = Math.floor(Math.random() * MINE_SIZE);
-        const cc = Math.floor(Math.random() * MINE_SIZE);
-        if (!mineBoard[rr][cc].isMine && !mineBoard[rr][cc].isAgree) {
-          mineBoard[rr][cc].isMine = true;
-          placed++;
-        }
-      }
-
-      for (let r = 0; r < MINE_SIZE; r++) {
-        for (let c = 0; c < MINE_SIZE; c++) {
-          mineBoard[r][c].adj = countAdjacentMines(r, c);
-        }
-      }
-
-      startScreen.classList.add("hidden");
-      gameScreen.classList.add("hidden");
-      laserScreen.classList.add("hidden");
-      whackScreen.classList.add("hidden");
-      vaseScreen.classList.add("hidden");
-      sliceScreen.classList.add("hidden");
-      endScreen.classList.add("hidden");
-      mineScreen.classList.remove("hidden");
-      levelPill.textContent = "小遊戲：同意掃雷";
-      mineStatusEl.textContent = "避開「不同意」地雷，挖到那格「✅ 同意」就算過關！";
-
-      renderMineBoard();
-      updateMinePixelCheat();
-    }
-
-    function stopMineGame() {
-      mineActive = false;
-    }
-
-    mineDigModeBtn.addEventListener("click", () => setMineMode(false));
-    mineFlagModeBtn.addEventListener("click", () => setMineMode(true));
-    mineExitBtn.addEventListener("click", showHome);
-
-    /* ==========================================
-       6.9 小遊戲：「同意套娃」（終極 Boss 連戰）
-       ========================================== */
-    const dollLayersEl = document.getElementById("dollLayers");
-    const dollHpFillEl = document.getElementById("dollHpFill");
-    const dollHpTextEl = document.getElementById("dollHpText");
-    const dollPortalGridEl = document.getElementById("dollPortalGrid");
-    const dollCheatHitBtn = document.getElementById("dollCheatHitBtn");
-    const dollStatusEl = document.getElementById("dollStatus");
-    const dollExitBtn = document.getElementById("dollExitBtn");
-
-    const DOLL_MAX_HP = 4;
-    let dollActive = false;
-    let inDollBattle = false;
-    let dollHp = DOLL_MAX_HP;
-    let dollClearedGames = new Set();
-
-    function updateDollUI() {
-      dollLayersEl.innerHTML = "";
-      for (let i = 0; i < DOLL_MAX_HP; i++) {
-        const span = document.createElement("span");
-        span.className = "doll-layer-icon" + (i >= dollHp ? " broken" : "");
-        span.textContent = "🪆";
-        dollLayersEl.appendChild(span);
-      }
-      const pct = Math.max(0, (dollHp / DOLL_MAX_HP) * 100);
-      dollHpFillEl.style.width = `${pct}%`;
-      dollHpTextEl.textContent = `${dollHp} / ${DOLL_MAX_HP}`;
-      dollCheatHitBtn.classList.toggle("hidden", !cheatMode || !dollActive);
-
-      const portalBtns = dollPortalGridEl.querySelectorAll(".doll-portal-btn");
-      portalBtns.forEach((btn) => {
-        const g = btn.getAttribute("data-game");
-        btn.classList.toggle("done", dollClearedGames.has(g));
-      });
-    }
-
-    function startDollGame() {
-      ensureAudio();
-      playing = false;
-      clearInterval(timer);
-      stopLaserLoop();
-      stopWhackGame();
-      stopVaseGame();
-      stopSliceGame();
-      stopMineGame();
-
-      dollActive = true;
-      inDollBattle = true;
-      if (dollHp <= 0) {
-        dollHp = DOLL_MAX_HP;
-        dollClearedGames = new Set();
-      }
-
-      startScreen.classList.add("hidden");
-      gameScreen.classList.add("hidden");
-      laserScreen.classList.add("hidden");
-      whackScreen.classList.add("hidden");
-      vaseScreen.classList.add("hidden");
-      sliceScreen.classList.add("hidden");
-      mineScreen.classList.add("hidden");
-      endScreen.classList.add("hidden");
-      dollScreen.classList.remove("hidden");
-      levelPill.textContent = "BOSS：同意套娃";
-      dollStatusEl.textContent = `剩餘 ${dollHp} 層套娃！選擇任意小遊戲通關即可剝開一層！`;
-      updateDollUI();
-    }
-
-    function stopDollGame() {
-      dollActive = false;
-      inDollBattle = false;
-    }
-
-    function returnToDollWithHit(gameKey, msg) {
-      stopLaserLoop();
-      stopWhackGame();
-      stopVaseGame();
-      stopSliceGame();
-      stopMineGame();
-
-      dollClearedGames.add(gameKey);
-      dollHp = Math.max(0, dollHp - 1);
-
-      if (dollHp <= 0) {
-        finishDollBoss();
-        return;
-      }
-
-      dollActive = true;
-      inDollBattle = true;
-      laserScreen.classList.add("hidden");
-      whackScreen.classList.add("hidden");
-      vaseScreen.classList.add("hidden");
-      sliceScreen.classList.add("hidden");
-      mineScreen.classList.add("hidden");
-      endScreen.classList.add("hidden");
-      dollScreen.classList.remove("hidden");
-      levelPill.textContent = "BOSS：同意套娃";
-      dollStatusEl.textContent = `${msg} Boss 剩餘 ${dollHp} / ${DOLL_MAX_HP} 層！`;
-      appCard.classList.add("shake");
-      setTimeout(() => appCard.classList.remove("shake"), 350);
-      updateDollUI();
-    }
-
-    function finishDollBoss() {
-      dollHp = DOLL_MAX_HP;
-      dollClearedGames = new Set();
-      stopDollGame();
-      playCorrect();
-      score += 12;
-      scoreText.textContent = score;
-      if (score > bestScore) {
-        bestScore = score;
-        localStorage.setItem(STORAGE_KEY, String(bestScore));
-      }
-      dollScreen.classList.add("hidden");
-      endScreen.classList.remove("hidden");
-      endTitle.textContent = "👑 恭喜擊敗「不同意套娃大魔王」！";
-      roastText.textContent = "你從套娃中一路殺出，徹底粉碎了所有「不同意」！";
-      explainText.textContent = "終極獎勵：主遊戲分數 +12 分！全小遊戲已稱霸，隨時歡迎回來再戰。";
-      finalScore.textContent = score;
-      bestScoreEl.textContent = bestScore;
-      updateHomeUI();
-    }
-
-    dollPortalGridEl.querySelectorAll(".doll-portal-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        if (!dollActive) return;
-        const g = btn.getAttribute("data-game");
-        dollScreen.classList.add("hidden");
-        inDollBattle = true;
-        if (g === "laser") startLaserGame();
-        else if (g === "whack") startWhackGame();
-        else if (g === "vase") startVaseGame();
-        else if (g === "slice") startSliceGame();
-        else if (g === "mine") startMineGame();
-        else if (g === "cage") startCageGame();
-      });
-    });
-
-    dollCheatHitBtn.addEventListener("click", () => {
-      if (!dollActive || !cheatMode) return;
-      playCorrect();
-      returnToDollWithHit("cheat", "✨ 作弊光束直接炸碎一層不同意套娃！");
-    });
-
-    dollExitBtn.addEventListener("click", () => {
-      dollHp = DOLL_MAX_HP;
-      dollClearedGames = new Set();
-      showHome();
-    });
-
-    /* ==========================================
-       6.10 小遊戲：「同意：籠中窺夢」（視錯覺對齊解謎）
-       ========================================== */
-    const cageCanvas = document.getElementById("cageCanvas");
-    const cageCtx = cageCanvas.getContext("2d");
-    const cageStageEl = document.getElementById("cageStage");
-    const cageTitleEl = document.getElementById("cageTitle");
-    const cagePctEl = document.getElementById("cagePct");
-    const cageAlignFillEl = document.getElementById("cageAlignFill");
-    const cageCheatHintEl = document.getElementById("cageCheatHint");
-    const cageCheatSnapBtn = document.getElementById("cageCheatSnapBtn");
-    const cageStatusEl = document.getElementById("cageStatus");
-    const cageExitBtn = document.getElementById("cageExitBtn");
-
-    const CAGE_PUZZLES = [
-      { title: "雙半圓之約", targetYaw: 0.65, targetPitch: -0.35, colorA: "#34d399", colorB: "#38bdf8", symbol: "●" },
-      { title: "鏡像鑰匙孔", targetYaw: -0.82, targetPitch: 0.42, colorA: "#facc15", colorB: "#34d399", symbol: "◆" },
-      { title: "最終同意門", targetYaw: 1.15, targetPitch: 0.25, colorA: "#a78bfa", colorB: "#34d399", symbol: "✓" }
-    ];
-
-    let cageActive = false;
-    let cageRAF = null;
-    let cageStageIdx = 0;
-    let cageYaw = -0.3;
-    let cagePitch = 0.25;
-    let cageDragging = false;
-    let cageLastPointer = null;
-    let cageSolvedLock = false;
-
-    function updateCageCheatUI() {
-      const p = CAGE_PUZZLES[cageStageIdx];
-      if (cheatMode && cageActive && p) {
-        const ty = Math.round((p.targetYaw * 180) / Math.PI);
-        const tp = Math.round((p.targetPitch * 180) / Math.PI);
-        cageCheatHintEl.classList.add("active");
-        cageCheatHintEl.textContent = `✨ 作弊雷達：目標角度 Yaw ${ty}° / Pitch ${tp}°（或直接點下方一鍵對齊）`;
-        cageCheatSnapBtn.classList.remove("hidden");
-      } else {
-        cageCheatHintEl.classList.remove("active");
-        cageCheatSnapBtn.classList.add("hidden");
-      }
-    }
-
-    function project3D(x, y, z, yaw, pitch) {
-      // 繞 Y 軸旋轉 (yaw)
-      const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
-      const x1 = x * cosY - z * sinY;
-      const z1 = x * sinY + z * cosY;
-      // 繞 X 軸旋轉 (pitch)
-      const cosX = Math.cos(pitch), sinX = Math.sin(pitch);
-      const y2 = y * cosX - z1 * sinX;
-      const z2 = y * sinX + z1 * cosX;
-      const fov = 360;
-      const dist = 420;
-      const scale = fov / (dist + z2);
-      return {
-        x: cageCanvas.width / 2 + x1 * scale,
-        y: cageCanvas.height / 2 + y2 * scale,
-        z: z2,
-        scale
-      };
-    }
-
-    function drawCageCube() {
-      const s = 92;
-      const verts = [
-        [-s, -s, -s], [s, -s, -s], [s, s, -s], [-s, s, -s],
-        [-s, -s,  s], [s, -s,  s], [s, s,  s], [-s, s,  s]
-      ];
-      const edges = [
-        [0,1],[1,2],[2,3],[3,0],
-        [4,5],[5,6],[6,7],[7,4],
-        [0,4],[1,5],[2,6],[3,7]
-      ];
-      const proj = verts.map(v => project3D(v[0], v[1], v[2], cageYaw, cagePitch));
-
-      cageCtx.strokeStyle = "rgba(129, 140, 248, 0.72)";
-      cageCtx.lineWidth = 2.5;
-      edges.forEach(([a, b]) => {
-        cageCtx.beginPath();
-        cageCtx.moveTo(proj[a].x, proj[a].y);
-        cageCtx.lineTo(proj[b].x, proj[b].y);
-        cageCtx.stroke();
-      });
-
-      // 頂點光點
-      proj.forEach(pt => {
-        cageCtx.fillStyle = "#c7d2fe";
-        cageCtx.beginPath();
-        cageCtx.arc(pt.x, pt.y, 3, 0, Math.PI * 2);
-        cageCtx.fill();
-      });
-    }
-
-    function loopCage() {
-      if (!cageActive) return;
-      const p = CAGE_PUZZLES[cageStageIdx];
-
-      // 鍵盤微調角度
-      if (!cageSolvedLock) {
-        if (keys["arrowleft"] || keys["a"]) cageYaw -= 0.025;
-        if (keys["arrowright"] || keys["d"]) cageYaw += 0.025;
-        if (keys["arrowup"] || keys["w"]) cagePitch -= 0.025;
-        if (keys["arrowdown"] || keys["s"]) cagePitch += 0.025;
-      }
-      cageYaw = Math.max(-2.2, Math.min(2.2, cageYaw));
-      cagePitch = Math.max(-1.2, Math.min(1.2, cagePitch));
-
-      // 計算與目標視角的誤差
-      const dy = cageYaw - p.targetYaw;
-      const dp = cagePitch - p.targetPitch;
-      const dist = Math.hypot(dy, dp);
-      const pct = Math.max(0, Math.min(100, Math.round((1 - dist / 1.35) * 100)));
-
-      cagePctEl.textContent = `${pct}%`;
-      cageAlignFillEl.style.width = `${pct}%`;
-
-      // 清空背景
-      cageCtx.fillStyle = "#020617";
-      cageCtx.fillRect(0, 0, cageCanvas.width, cageCanvas.height);
-
-      // 柔和星空點綴
-      cageCtx.fillStyle = "rgba(165, 180, 252, 0.12)";
-      for (let i = 0; i < 18; i++) {
-        const sx = ((i * 97) % cageCanvas.width);
-        const sy = ((i * 53) % cageCanvas.height);
-        cageCtx.fillRect(sx, sy, 2, 2);
-      }
-
-      drawCageCube();
-
-      // 兩個在不同深度的視錯覺碎片（對齊目標角度時會重疊成同一個座標）
-      const offsetX = dy * 135;
-      const offsetY = dp * 115;
-      const cx = cageCanvas.width / 2;
-      const cy = cageCanvas.height / 2;
-
-      const fragAx = cx - offsetX;
-      const fragAy = cy - offsetY;
-      const fragBx = cx + offsetX;
-      const fragBy = cy + offsetY;
-
-      // 碎片 A（左半 / 綠色同意）
-      cageCtx.save();
-      cageCtx.strokeStyle = p.colorA;
-      cageCtx.fillStyle = p.colorA;
-      cageCtx.shadowColor = p.colorA;
-      cageCtx.shadowBlur = pct > 80 ? 22 : 10;
-      cageCtx.lineWidth = 6;
-      cageCtx.beginPath();
-      cageCtx.arc(fragAx, fragAy, 34, Math.PI * 0.5, Math.PI * 1.5);
-      cageCtx.stroke();
-      cageCtx.font = "bold 13px sans-serif";
-      cageCtx.textAlign = "right";
-      cageCtx.fillText("同", fragAx - 6, fragAy + 5);
-      cageCtx.restore();
-
-      // 碎片 B（右半 / 藍色窺夢）
-      cageCtx.save();
-      cageCtx.strokeStyle = p.colorB;
-      cageCtx.fillStyle = p.colorB;
-      cageCtx.shadowColor = p.colorB;
-      cageCtx.shadowBlur = pct > 80 ? 22 : 10;
-      cageCtx.lineWidth = 6;
-      cageCtx.beginPath();
-      cageCtx.arc(fragBx, fragBy, 34, -Math.PI * 0.5, Math.PI * 0.5);
-      cageCtx.stroke();
-      cageCtx.font = "bold 13px sans-serif";
-      cageCtx.textAlign = "left";
-      cageCtx.fillText("意", fragBx + 6, fragBy + 5);
-      cageCtx.restore();
-
-      // 判定完美對齊
-      if (!cageSolvedLock && dist < 0.14) {
-        cageSolvedLock = true;
-        cageYaw = p.targetYaw;
-        cagePitch = p.targetPitch;
-        playCorrect();
-        cageStatusEl.textContent = `✨ 「${p.title}」視錯覺對齊成功！`;
-
-        setTimeout(() => {
-          cageSolvedLock = false;
-          cageStageIdx++;
-          if (cageStageIdx >= CAGE_PUZZLES.length) {
-            finishCageGame();
-            return;
-          }
-          const nextP = CAGE_PUZZLES[cageStageIdx];
-          cageStageEl.textContent = `${cageStageIdx + 1} / ${CAGE_PUZZLES.length}`;
-          cageTitleEl.textContent = nextP.title;
-          cageYaw = -nextP.targetYaw * 0.6;
-          cagePitch = -nextP.targetPitch * 0.6;
-          cageStatusEl.textContent = `進入第 ${cageStageIdx + 1} 關：${nextP.title}！繼續旋轉對齊！`;
-          updateCageCheatUI();
-        }, 750);
-      }
-
-      cageRAF = requestAnimationFrame(loopCage);
-    }
-
-    function startCageGame() {
-      ensureAudio();
-      playing = false;
-      clearInterval(timer);
-      stopLaserLoop();
-      stopWhackGame();
-      stopVaseGame();
-      stopSliceGame();
-      stopMineGame();
-      stopCageGame();
-
-      cageActive = true;
-      cageStageIdx = 0;
-      cageSolvedLock = false;
-      cageYaw = -0.35;
-      cagePitch = 0.35;
-      cageStageEl.textContent = `1 / ${CAGE_PUZZLES.length}`;
-      cageTitleEl.textContent = CAGE_PUZZLES[0].title;
-      cageStatusEl.textContent = "拖曳旋轉立方體（或用方向鍵），將「同」「意」兩個碎片拼在一起！";
-
-      startScreen.classList.add("hidden");
-      gameScreen.classList.add("hidden");
-      laserScreen.classList.add("hidden");
-      whackScreen.classList.add("hidden");
-      vaseScreen.classList.add("hidden");
-      sliceScreen.classList.add("hidden");
-      mineScreen.classList.add("hidden");
-      endScreen.classList.add("hidden");
-      cageScreen.classList.remove("hidden");
-      levelPill.textContent = "小遊戲：籠中窺夢";
-
-      updateCageCheatUI();
-      loopCage();
-    }
-
-    function stopCageGame() {
-      cageActive = false;
-      if (cageRAF) cancelAnimationFrame(cageRAF);
-      cageRAF = null;
-    }
-
-    function finishCageGame() {
-      stopCageGame();
-      playCorrect();
-      if (inDollBattle) {
-        returnToDollWithHit("cage", "🧊 籠中窺夢通關！重擊套娃 Boss！");
-        return;
-      }
-      score += 10;
-      scoreText.textContent = score;
-      if (score > bestScore) {
-        bestScore = score;
-        localStorage.setItem(STORAGE_KEY, String(bestScore));
-      }
-      cageScreen.classList.add("hidden");
-      endScreen.classList.remove("hidden");
-      endTitle.textContent = "🧊 「同意：籠中窺夢」全通關！";
-      roastText.textContent = "你成功透過視錯覺，讓所有破碎的「同意」重新合一！";
-      explainText.textContent = "獎勵：主遊戲分數 +10 分！隨時可回首頁繼續挑戰。";
-      finalScore.textContent = score;
-      bestScoreEl.textContent = bestScore;
-      updateHomeUI();
-    }
-
-    cageCanvas.addEventListener("pointerdown", (e) => {
-      if (!cageActive) return;
-      cageDragging = true;
-      cageLastPointer = { x: e.clientX, y: e.clientY };
-    });
-    cageCanvas.addEventListener("pointermove", (e) => {
-      if (!cageActive || !cageDragging || !cageLastPointer || cageSolvedLock) return;
-      const dx = e.clientX - cageLastPointer.x;
-      const dy = e.clientY - cageLastPointer.y;
-      cageYaw += dx * 0.01;
-      cagePitch += dy * 0.01;
-      cageLastPointer = { x: e.clientX, y: e.clientY };
-    });
-    cageCanvas.addEventListener("pointerup", () => { cageDragging = false; cageLastPointer = null; });
-    cageCanvas.addEventListener("pointerleave", () => { cageDragging = false; cageLastPointer = null; });
-
-    cageCheatSnapBtn.addEventListener("click", () => {
-      if (!cageActive || !cheatMode || cageSolvedLock) return;
-      const p = CAGE_PUZZLES[cageStageIdx];
-      cageYaw = p.targetYaw;
-      cagePitch = p.targetPitch;
-    });
-    cageExitBtn.addEventListener("click", showHome);
-
-    /* ==========================================
-       7. 基礎事件綁定與缺漏變數補齊（確保整份腳本完整可執行）
-       ========================================== */
-    const canvas = document.getElementById("laserCanvas");
-    const ctx = canvas.getContext("2d");
-    const laserPhaseEl = document.getElementById("laserPhase");
-    const laserTimeEl = document.getElementById("laserTime");
-    const TOTAL_DURATION = 20;
-    let laserActive = false;
-    let laserRAF = null;
-    let gameOverTimeout = null;
-    let player = { x: 260, y: 305, w: 48, h: 24, speed: 4.8 };
-    let beams = [];
-    let windmillAngle = 0;
-    let lastSpawn = 0;
-    let laserStart = 0;
-    let pointerTarget = null;
-    const keys = {};
-
-    window.addEventListener("keydown", (e) => {
-      keys[e.key.toLowerCase()] = true;
-      if (e.key.toLowerCase() === "h") {
-        toggleCheat();
-      }
-    });
-    window.addEventListener("keyup", (e) => {
-      keys[e.key.toLowerCase()] = false;
-    });
-
-    canvas.addEventListener("pointerdown", (e) => {
-      const rect = canvas.getBoundingClientRect();
-      pointerTarget = {
-        x: ((e.clientX - rect.left) / rect.width) * canvas.width,
-        y: ((e.clientY - rect.top) / rect.height) * canvas.height
-      };
-    });
-    canvas.addEventListener("pointermove", (e) => {
-      if (!pointerTarget) return;
-      const rect = canvas.getBoundingClientRect();
-      pointerTarget = {
-        x: ((e.clientX - rect.left) / rect.width) * canvas.width,
-        y: ((e.clientY - rect.top) / rect.height) * canvas.height
-      };
-    });
-    canvas.addEventListener("pointerup", () => { pointerTarget = null; });
-
-    function answer(choice) {
-      if (!playing || !currentQ) return;
-      clearInterval(timer);
-      if (choice === currentQ.a) {
-        playCorrect();
-        score++;
-        scoreText.textContent = String(score);
-        if (score > bestScore) {
-          bestScore = score;
-          localStorage.setItem(STORAGE_KEY, String(bestScore));
-        }
-        nextQuestion();
-      } else {
-        if (cheatMode || remoteInvincible) {
-          beep(300, 0.08, "triangle");
-          nextQuestion();
-          return;
-        }
-        gameOver("答錯了！", currentQ.e);
-      }
-    }
-
-    function gameOver(title, explain) {
-      playing = false;
-      clearInterval(timer);
-      stopLaserLoop();
-      stopWhackGame();
-      stopVaseGame();
-      stopSliceGame();
-      stopMineGame();
-      stopDollGame();
-      stopCageGame();
-      playWrong();
-      document.body.classList.remove("hell-bg-active");
-      appCard.classList.add("shake");
-      setTimeout(() => appCard.classList.remove("shake"), 350);
-
-      if (score > bestScore) {
-        bestScore = score;
-        localStorage.setItem(STORAGE_KEY, String(bestScore));
-      }
-
-      gameScreen.classList.add("hidden");
-      laserScreen.classList.add("hidden");
-      whackScreen.classList.add("hidden");
-      vaseScreen.classList.add("hidden");
-      sliceScreen.classList.add("hidden");
-      mineScreen.classList.add("hidden");
-      dollScreen.classList.add("hidden");
-      cageScreen.classList.add("hidden");
-      endScreen.classList.remove("hidden");
-
-      endTitle.textContent = title;
-      roastText.textContent = ROASTS[Math.floor(Math.random() * ROASTS.length)];
-      explainText.textContent = explain;
-      finalScore.textContent = String(score);
-      bestScoreEl.textContent = String(bestScore);
-      updateHomeUI();
-    }
-
-    // 頂部與首頁按鈕綁定
-    muteBtn.addEventListener("click", () => {
-      muted = !muted;
-      muteBtn.textContent = muted ? "🔇 音效關" : "🔊 音效開";
-    });
-    cheatBadge.addEventListener("click", toggleCheat);
-    gameTitle.addEventListener("click", () => {
-      titleClicks++;
-      if (titleClickTimer) clearTimeout(titleClickTimer);
-      if (titleClicks >= 5) {
-        titleClicks = 0;
-        toggleCheat();
-      } else {
-        titleClickTimer = setTimeout(() => { titleClicks = 0; }, 1200);
-      }
-    });
-
-    document.getElementById("startBtn").addEventListener("click", startGame);
-    document.getElementById("retryBtn").addEventListener("click", startGame);
-    document.getElementById("homeBtn").addEventListener("click", showHome);
-    agreeBtn.addEventListener("click", () => answer(true));
-    disagreeBtn.addEventListener("click", () => answer(false));
-
-    testLaserBtn.addEventListener("click", () => (bestScore >= 8 || cheatMode) ? startLaserGame() : (lockHint.textContent = "最高分需達 8 分（或按 H 開作弊模式）"));
-    testWhackBtn.addEventListener("click", () => (bestScore >= 12 || cheatMode) ? startWhackGame() : (lockHint.textContent = "最高分需達 12 分（或按 H 開作弊模式）"));
-    testVaseBtn.addEventListener("click", () => (bestScore >= 16 || cheatMode) ? startVaseGame() : (lockHint.textContent = "最高分需達 16 分（或按 H 開作弊模式）"));
-    testSliceBtn.addEventListener("click", () => (bestScore >= 20 || cheatMode) ? startSliceGame() : (lockHint.textContent = "最高分需達 20 分（或按 H 開作弊模式）"));
-    testMineBtn.addEventListener("click", () => (bestScore >= 24 || cheatMode) ? startMineGame() : (lockHint.textContent = "最高分需達 24 分（或按 H 開作弊模式）"));
-    testDollBtn.addEventListener("click", () => (bestScore >= 28 || cheatMode) ? startDollGame() : (lockHint.textContent = "最高分需達 28 分（或按 H 開作弊模式）"));
-    testCageBtn.addEventListener("click", () => (bestScore >= 32 || cheatMode) ? startCageGame() : (lockHint.textContent = "最高分需達 32 分（或按 H 開作弊模式）"));
-
-    // 初始化首頁與 PIN 碼顯示
-    if (remotePinText) remotePinText.textContent = remotePin;
-    updateHomeUI();
-    try {
-      window.addEventListener("storage", (e) => {
-        if (e.key === REMOTE_CTRL_KEY) applyRemoteControl();
-      });
-      setInterval(applyRemoteControl, 600);
-      applyRemoteControl();
-    } catch (e) {}
-
-    // 跨裝置遠端控制接收器（PeerJS WebRTC）
-    try {
-      if (typeof Peer !== "undefined") {
-        const peer = new Peer(`agreeee-${remotePin}`, {
+      try {
+        ctrlPeer = new Peer({
           debug: 0,
           config: {
             iceServers: [
               { urls: "stun:stun.l.google.com:19302" },
               { urls: "stun:stun1.l.google.com:19302" },
-              { urls: "stun:stun2.l.google.com:19302" }
+              { urls: "stun:openrelay.metered.ca:80" },
+              {
+                urls: "turn:openrelay.metered.ca:80",
+                username: "openrelayproject",
+                credential: "openrelayproject"
+              },
+              {
+                urls: "turn:openrelay.metered.ca:443",
+                username: "openrelayproject",
+                credential: "openrelayproject"
+              },
+              {
+                urls: "turn:openrelay.metered.ca:443?transport=tcp",
+                username: "openrelayproject",
+                credential: "openrelayproject"
+              }
             ]
           }
         });
-        const pill = document.getElementById("remotePinPill");
-        peer.on("open", () => {
-          if (pill) {
-            pill.style.borderColor = "#34d399";
-            pill.title = "🟢 雲端遠端連線就緒！別人輸入此 6 碼 PIN 碼即可跨裝置控制";
-          }
-        });
-        peer.on("error", (err) => {
-          const msg = String(err && err.message ? err.message : "");
-          if (pill) {
-            if (msg.includes("not allowed in Canvas")) {
-              pill.style.borderColor = "#38bdf8";
-              pill.title = "💻 預覽環境封鎖外部 WebSocket；下載 .html 檔到電腦/手機開啟即可啟用跨裝置連線";
-            } else {
-              pill.style.borderColor = "#fb7185";
-              pill.title = `⚠️ 遠端連線錯誤：${err ? err.type : "未知"}`;
-            }
-          }
-        });
-        peer.on("connection", (conn) => {
-          if (pill) {
-            pill.style.background = "rgba(16,185,129,0.22)";
-            pill.style.color = "#6ee7b7";
-          }
-          conn.on("data", (data) => {
-            if (!data || typeof data !== "object") return;
-            safeSetStorage(REMOTE_CTRL_KEY, JSON.stringify(data));
-            applyRemoteControl(data);
+
+        ctrlPeer.on("open", () => {
+          remoteConn = ctrlPeer.connect(`agreeee-${pin}`, { reliable: true });
+
+          remoteConn.on("open", () => {
+            if (connTimeout) clearTimeout(connTimeout);
+            setBadge("🌐 遠端已連線", "border-emerald-400/60 bg-emerald-500/20 text-emerald-300");
+            statusLog.textContent = `已成功連上遊戲 (${pin})，點擊按鈕即可即時控制！`;
+            broadcastState(null);
+          });
+
+          remoteConn.on("close", () => {
+            setBadge("🔌 連線已中斷", "border-rose-400/50 bg-rose-500/15 text-rose-300");
+            statusLog.textContent = "對方已關閉網頁或網路中斷，可點「重試連線」";
+          });
+
+          remoteConn.on("error", (err) => {
+            statusLog.textContent = `連線通道錯誤：${err && err.type ? err.type : "未知錯誤"}`;
           });
         });
+
+        ctrlPeer.on("error", (err) => {
+          if (connTimeout) clearTimeout(connTimeout);
+          const type = err && err.type ? err.type : "unknown";
+          setBadge("⚠️ 連線失敗", "border-rose-400/50 bg-rose-500/15 text-rose-300");
+          statusLog.textContent = `無法連上 (${type})，請確認對方 PIN 碼或切換網路後重試`;
+        });
+      } catch (e) {
+        if (connTimeout) clearTimeout(connTimeout);
+        setBadge("💻 本地同步模式", "border-sky-400/50 bg-sky-500/15 text-sky-300");
+        statusLog.textContent = "目前環境不支援 WebRTC，已切換為本地同步模式";
       }
-    } catch (e) {}
+    }
+
+    function enterPanel(pin) {
+      currentPin = pin;
+      activePinText.textContent = pin;
+      loginScreen.classList.add("hidden");
+      panelScreen.classList.remove("hidden");
+      updateToggleUI();
+      connectToRemote(pin);
+    }
+
+    // 登入驗證
+    connectBtn.addEventListener("click", () => {
+      const val = pinInput.value.trim();
+      const savedPin = safeGetStorage(PIN_KEY);
+
+      if (/^\d{6}$/.test(val) || val === "888888" || (savedPin && val === savedPin)) {
+        loginError.classList.add("hidden");
+        enterPanel(val);
+      } else {
+        loginError.textContent = "請輸入正確的 6 碼數字 PIN 碼（或萬用碼 888888）";
+        loginError.classList.remove("hidden");
+      }
+    });
+
+    pinInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") connectBtn.click();
+    });
+
+    // 重試與登出
+    retryBtn.addEventListener("click", () => {
+      if (currentPin) connectToRemote(currentPin);
+    });
+
+    logoutBtn.addEventListener("click", () => {
+      cleanupPeer();
+      panelScreen.classList.add("hidden");
+      loginScreen.classList.remove("hidden");
+      setBadge("🔒 未連線", "border-amber-400/50 bg-amber-500/15 text-amber-300");
+    });
+
+    // 開關按鈕
+    toggleGod.addEventListener("click", () => {
+      state.god = !state.god;
+      updateToggleUI();
+      broadcastState(null);
+    });
+
+    toggleAnswer.addEventListener("click", () => {
+      state.showAnswer = !state.showAnswer;
+      updateToggleUI();
+      broadcastState(null);
+    });
+
+    toggleFreeze.addEventListener("click", () => {
+      state.freeze = !state.freeze;
+      updateToggleUI();
+      broadcastState(null);
+    });
+
+    // 指令按鈕
+    document.querySelectorAll("[data-cmd]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const cmd = btn.getAttribute("data-cmd");
+        broadcastState(cmd);
+      });
+    });
   </script>
 </body>
 </html>
