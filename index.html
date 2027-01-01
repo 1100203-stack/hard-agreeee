@@ -192,12 +192,8 @@
       try { localStorage.setItem(key, val); } catch (e) {}
     }
 
-    // 產生或讀取 6 碼 PIN
-    let remotePin = safeGet(PIN_KEY);
-    if (!remotePin || !/^\d{6}$/.test(remotePin)) {
-      remotePin = String(Math.floor(100000 + Math.random() * 900000));
-      safeSet(PIN_KEY, remotePin);
-    }
+    // 每次打開都產生全新 6 碼隨機 PIN，避免多台裝置撞 PIN 互踢
+    let remotePin = String(Math.floor(100000 + Math.random() * 900000));
 
     // =========================================================================
     // 2. DOM 元素與狀態變數
@@ -566,46 +562,56 @@
           config: {
             iceServers: [
               { urls: "stun:stun.l.google.com:19302" },
-              { urls: "stun:stun1.l.google.com:19302" },
-              { urls: "stun:openrelay.metered.ca:80" },
-              {
-                urls: "turn:openrelay.metered.ca:80",
-                username: "openrelayproject",
-                credential: "openrelayproject"
-              },
-              {
-                urls: "turn:openrelay.metered.ca:443",
-                username: "openrelayproject",
-                credential: "openrelayproject"
-              },
-              {
-                urls: "turn:openrelay.metered.ca:443?transport=tcp",
-                username: "openrelayproject",
-                credential: "openrelayproject"
-              }
+              { urls: "stun:stun1.l.google.com:19302" }
             ]
           }
         });
 
-        peer.on("open", () => {
-          // 綠框：已連上雲端，等待控制端連線
+        let heartbeatTimer = null;
+        const setPinWaiting = () => {
           pinBadge.className = "px-3 py-1 rounded-full border-2 border-emerald-400 bg-emerald-500/15 text-emerald-300 text-xs font-black font-mono transition-colors";
+        };
+        const setPinConnected = () => {
+          pinBadge.className = "px-3 py-1 rounded-full border-2 border-emerald-300 bg-emerald-400 text-slate-950 text-xs font-black font-mono transition-colors";
+        };
+
+        peer.on("open", () => {
+          setPinWaiting();
         });
 
         peer.on("connection", (conn) => {
+          const resetHeartbeat = () => {
+            clearTimeout(heartbeatTimer);
+            heartbeatTimer = setTimeout(() => {
+              setPinWaiting();
+            }, 5500);
+          };
+
           conn.on("open", () => {
-            // 亮綠背景：控制端已真正建立雙向通道
-            pinBadge.className = "px-3 py-1 rounded-full border-2 border-emerald-300 bg-emerald-400 text-slate-950 text-xs font-black font-mono transition-colors";
+            setPinConnected();
+            resetHeartbeat();
             showToast("🌐 遠端控制面板已連線！");
             try { conn.send({ ack: true, ts: Date.now() }); } catch (e) {}
           });
 
           conn.on("data", (data) => {
+            setPinConnected();
+            resetHeartbeat();
+            if (data && data.ping) {
+              try { conn.send({ ack: true, ts: Date.now() }); } catch (e) {}
+              return;
+            }
             applyRemoteControl(data);
           });
 
           conn.on("close", () => {
-            pinBadge.className = "px-3 py-1 rounded-full border-2 border-emerald-400 bg-emerald-500/15 text-emerald-300 text-xs font-black font-mono transition-colors";
+            clearTimeout(heartbeatTimer);
+            setPinWaiting();
+          });
+
+          conn.on("error", () => {
+            clearTimeout(heartbeatTimer);
+            setPinWaiting();
           });
         });
       } catch (e) {

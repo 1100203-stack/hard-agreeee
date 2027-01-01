@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Agreeee! 遠端控制面板</title>
+  <!-- 引入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 引入 PeerJS (WebRTC 跨裝置即時連線) -->
+  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+  <!-- 引入 Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    body {
+      font-family: "Noto Sans TC", system-ui, sans-serif;
+      background-color: #0b0f19;
+      background-image:
+        radial-gradient(circle at 15% 15%, rgba(16, 185, 129, 0.12) 0%, transparent 45%),
+        radial-gradient(circle at 85% 85%, rgba(56, 189, 248, 0.1) 0%, transparent 45%);
+      color: #f8fafc;
+      min-height: 100vh;
+      margin: 0;
+    }
+    .glass-card {
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.5);
+    }
+    .ctrl-btn {
+      transition: transform 0.1s ease, filter 0.15s ease, box-shadow 0.15s ease;
+    }
+    .ctrl-btn:active {
+      transform: scale(0.95);
+    }
+    .toggle-active {
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+      border-color: #34d399 !important;
+      color: #ffffff !important;
+      box-shadow: 0 0 18px rgba(16, 185, 129, 0.45);
+    }
+  </style>
+</head>
+<body class="flex flex-col items-center justify-center p-4 sm:p-6">
+
+  <!-- 頂部標題與連線狀態 -->
+  <header class="w-full max-w-xl flex items-center justify-between gap-3 mb-4">
+    <div>
+      <h1 class="text-xl sm:text-2xl font-black bg-gradient-to-r from-emerald-300 via-sky-300 to-amber-300 bg-clip-text text-transparent">
+        Agreeee! 遠端控制面板
+      </h1>
+      <p class="text-xs text-slate-400">跨裝置即時協助：開無敵・顯示答案・凍結時間・傳送關卡</p>
+    </div>
+    <div id="connBadge" class="px-3 py-1.5 rounded-full text-xs font-bold border border-amber-400/50 bg-amber-500/15 text-amber-300 whitespace-nowrap">
+      🔒 未連線
+    </div>
+  </header>
+
+  <!-- 1. PIN 碼登入畫面 -->
+  <section id="loginScreen" class="w-full max-w-md glass-card rounded-3xl p-6 text-center">
+    <div class="text-5xl mb-3">🔑</div>
+    <h2 class="text-xl font-black text-amber-300 mb-1">請輸入 6 碼 PIN 碼</h2>
+    <p class="text-xs text-slate-400 mb-5 leading-relaxed">
+      請查看對方 <code class="text-sky-300">index.html</code> 畫面右上角的 PIN 碼<br />
+      （或於同裝置測試使用萬用碼 <code class="text-emerald-300">888888</code>）
+    </p>
+
+    <input
+      id="pinInput"
+      type="text"
+      inputmode="numeric"
+      maxlength="6"
+      placeholder="例如：835871"
+      class="w-full text-center text-2xl font-black tracking-[0.25em] py-3.5 px-4 rounded-2xl bg-slate-950 border-2 border-slate-700 focus:border-emerald-400 focus:outline-none text-amber-300 mb-4"
+    />
+
+    <button
+      id="connectBtn"
+      type="button"
+      class="ctrl-btn w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-base shadow-lg cursor-pointer"
+    >
+      連線控制
+    </button>
+
+    <p id="loginError" class="hidden mt-3 text-xs font-bold text-rose-400"></p>
+  </section>
+
+  <!-- 2. 控制面板主畫面 -->
+  <main id="panelScreen" class="hidden w-full max-w-xl glass-card rounded-3xl p-5 sm:p-6 space-y-5">
+
+    <!-- 狀態列與重新連線 -->
+    <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
+      <div class="text-xs text-slate-300">
+        目標 PIN：<span id="activePinText" class="font-mono font-black text-amber-300 text-sm">------</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="retryBtn" type="button" class="ctrl-btn px-3 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-xs font-bold text-sky-300">
+          🔄 重試連線
+        </button>
+        <button id="logoutBtn" type="button" class="ctrl-btn px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-slate-300">
+          切換 PIN
+        </button>
+      </div>
+    </div>
+
+    <!-- 狀態開關（即時切換） -->
+    <div>
+      <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2.5">⚙️ 即時作弊開關</h3>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <button id="toggleGod" type="button" class="ctrl-btn py-3 px-3 rounded-2xl bg-slate-800 border border-slate-700 text-sm font-bold text-slate-200">
+          🛡️ 無敵模式：關
+        </button>
+        <button id="toggleAnswer" type="button" class="ctrl-btn py-3 px-3 rounded-2xl bg-slate-800 border border-slate-700 text-sm font-bold text-slate-200">
+          👁️ 顯示答案：關
+        </button>
+        <button id="toggleFreeze" type="button" class="ctrl-btn py-3 px-3 rounded-2xl bg-slate-800 border border-slate-700 text-sm font-bold text-slate-200">
+          ❄️ 凍結時間：關
+        </button>
+      </div>
+    </div>
+
+    <!-- 數值與即時指令 -->
+    <div>
+      <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2.5">🎁 即時救援指令</h3>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <button data-cmd="addTime" type="button" class="ctrl-btn py-3 px-3 rounded-2xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sm font-bold text-sky-200">
+          ⏱️ +10 秒
+        </button>
+        <button data-cmd="addScore" type="button" class="ctrl-btn py-3 px-3 rounded-2xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-sm font-bold text-amber-200">
+          ⭐ +5 分
+        </button>
+        <button data-cmd="skip" type="button" class="ctrl-btn py-3 px-3 rounded-2xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/40 text-sm font-bold text-purple-200">
+          ⏭️ 跳過本題
+        </button>
+        <button data-cmd="unlockAll" type="button" class="ctrl-btn py-3 px-3 rounded-2xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-sm font-bold text-emerald-200">
+          🔓 解鎖全遊戲
+        </button>
+      </div>
+    </div>
+
+    <!-- 關卡傳送 -->
+    <div>
+      <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2.5">🚀 強制傳送關卡</h3>
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+        <button data-cmd="home" type="button" class="ctrl-btn py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs sm:text-sm font-bold text-slate-200">
+          🏠 回到首頁
+        </button>
+        <button data-cmd="startGame" type="button" class="ctrl-btn py-2.5 px-3 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 text-xs sm:text-sm font-bold text-indigo-200">
+          🎮 開始主遊戲
+        </button>
+        <button data-cmd="laser" type="button" class="ctrl-btn py-2.5 px-3 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-xs sm:text-sm font-bold text-rose-200">
+          ⚡ 同意射線
+        </button>
+      </div>
+    </div>
+
+    <!-- 底部狀態訊息 -->
+    <div class="pt-3 border-t border-slate-800 flex items-center justify-between gap-2 text-xs">
+      <span id="statusLog" class="text-slate-400 truncate">等待連線中...</span>
+      <span id="lastSent" class="text-slate-500 font-mono whitespace-nowrap"></span>
+    </div>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "agreeee_remote_ctrl_v1";
+    const PIN_KEY = "agreeee_remote_pin_v1";
+
+    function safeGetStorage(key) {
+      try {
+        return localStorage.getItem(key);
+      } catch (e) {
+        return null;
+      }
+    }
+    function safeSetStorage(key, val) {
+      try {
+        localStorage.setItem(key, val);
+      } catch (e) {
+        // 忽略沙盒環境限制
+      }
+    }
+
+    const state = {
+      god: false,
+      showAnswer: false,
+      freeze: false,
+      cmd: null
+    };
+
+    let currentPin = "";
+    let ctrlPeer = null;
+    let remoteConn = null;
+    let connTimeout = null;
+    let pingInterval = null;
+    let cmdSeq = 0;
+
+    const loginScreen = document.getElementById("loginScreen");
+    const panelScreen = document.getElementById("panelScreen");
+    const pinInput = document.getElementById("pinInput");
+    const connectBtn = document.getElementById("connectBtn");
+    const loginError = document.getElementById("loginError");
+    const connBadge = document.getElementById("connBadge");
+    const activePinText = document.getElementById("activePinText");
+    const retryBtn = document.getElementById("retryBtn");
+    const logoutBtn = document.getElementById("logoutBtn");
+    const statusLog = document.getElementById("statusLog");
+    const lastSent = document.getElementById("lastSent");
+
+    const toggleGod = document.getElementById("toggleGod");
+    const toggleAnswer = document.getElementById("toggleAnswer");
+    const toggleFreeze = document.getElementById("toggleFreeze");
+
+    function setBadge(text, styleClass) {
+      connBadge.textContent = text;
+      connBadge.className = `px-3 py-1.5 rounded-full text-xs font-bold border whitespace-nowrap ${styleClass}`;
+    }
+
+    function updateToggleUI() {
+      toggleGod.textContent = `🛡️ 無敵模式：${state.god ? "開" : "關"}`;
+      toggleGod.classList.toggle("toggle-active", state.god);
+
+      toggleAnswer.textContent = `👁️ 顯示答案：${state.showAnswer ? "開" : "關"}`;
+      toggleAnswer.classList.toggle("toggle-active", state.showAnswer);
+
+      toggleFreeze.textContent = `❄️ 凍結時間：${state.freeze ? "開" : "關"}`;
+      toggleFreeze.classList.toggle("toggle-active", state.freeze);
+    }
+
+    function broadcastState(cmdType = null) {
+      if (cmdType) {
+        cmdSeq += 1;
+        state.cmd = { type: cmdType, seq: cmdSeq, ts: Date.now() };
+      }
+
+      // 1. 本地同步備援（同瀏覽器雙開）
+      safeSetStorage(STORAGE_KEY, JSON.stringify(state));
+
+      // 2. PeerJS 跨裝置傳送
+      if (remoteConn && remoteConn.open) {
+        try {
+          remoteConn.send(state);
+          const now = new Date();
+          lastSent.textContent = `已送出 ${now.toTimeString().slice(0, 8)}`;
+          statusLog.textContent = cmdType ? `🌐 已遠端送出指令：${cmdType}` : "🌐 已同步開關狀態";
+          return;
+        } catch (e) {
+          statusLog.textContent = "遠端傳送失敗，已改用本地同步";
+        }
+      } else {
+        const now = new Date();
+        lastSent.textContent = `本地 ${now.toTimeString().slice(0, 8)}`;
+        statusLog.textContent = cmdType ? `💻 本地模式已送出：${cmdType}` : "💻 本地模式狀態已更新";
+      }
+    }
+
+    function cleanupPeer() {
+      if (connTimeout) {
+        clearTimeout(connTimeout);
+        connTimeout = null;
+      }
+      if (pingInterval) {
+        clearInterval(pingInterval);
+        pingInterval = null;
+      }
+      if (remoteConn) {
+        try { remoteConn.close(); } catch (e) {}
+        remoteConn = null;
+      }
+      if (ctrlPeer) {
+        try { ctrlPeer.destroy(); } catch (e) {}
+        ctrlPeer = null;
+      }
+    }
+
+    function connectToRemote(pin) {
+      cleanupPeer();
+
+      const inPreviewFrame = (() => {
+        try {
+          return window.self !== window.top && location.protocol !== "https:" && location.protocol !== "http:";
+        } catch (e) {
+          return true;
+        }
+      })();
+
+      if (inPreviewFrame || typeof Peer === "undefined") {
+        setBadge("💻 本地同步模式", "border-sky-400/50 bg-sky-500/15 text-sky-300");
+        statusLog.textContent = "預覽環境已啟用本地同步（下載 .html 或部署至 GitHub 可跨裝置連線）";
+        return;
+      }
+
+      setBadge(`🔄 連線中 (${pin})`, "border-amber-400/50 bg-amber-500/15 text-amber-300");
+      statusLog.textContent = "正在透過 TURN/STUN 連接對方裝置...";
+
+      connTimeout = setTimeout(() => {
+        if (!remoteConn || !remoteConn.open) {
+          setBadge("⚠️ 連線逾時", "border-rose-400/50 bg-rose-500/15 text-rose-300");
+          statusLog.textContent = "連線逾時：請確認對方已打開遊戲且網路暢通，或點「重試連線」";
+        }
+      }, 15000);
+
+      try {
+        ctrlPeer = new Peer({
+          debug: 0,
+          config: {
+            iceServers: [
+              { urls: "stun:stun.l.google.com:19302" },
+              { urls: "stun:stun1.l.google.com:19302" }
+            ]
+          }
+        });
+
+        ctrlPeer.on("open", () => {
+          remoteConn = ctrlPeer.connect(`agreeee-${pin}`, { serialization: "json" });
+
+          const markConnected = () => {
+            if (connTimeout) {
+              clearTimeout(connTimeout);
+              connTimeout = null;
+            }
+            setBadge("🌐 遠端已連線", "border-emerald-400/60 bg-emerald-500/20 text-emerald-300");
+            statusLog.textContent = `已成功連上遊戲 (${pin})，點擊按鈕即可即時控制！`;
+          };
+
+          remoteConn.on("open", () => {
+            markConnected();
+            broadcastState(null);
+            if (pingInterval) clearInterval(pingInterval);
+            pingInterval = setInterval(() => {
+              if (remoteConn && remoteConn.open) {
+                try { remoteConn.send({ ping: true, ts: Date.now() }); } catch (e) {}
+              }
+            }, 2000);
+          });
+
+          remoteConn.on("data", (data) => {
+            if (data && data.ack) {
+              markConnected();
+            }
+          });
+
+          remoteConn.on("close", () => {
+            if (pingInterval) clearInterval(pingInterval);
+            setBadge("🔌 連線已中斷", "border-rose-400/50 bg-rose-500/15 text-rose-300");
+            statusLog.textContent = "對方已關閉網頁或網路中斷，可點「重試連線」";
+          });
+
+          remoteConn.on("error", (err) => {
+            statusLog.textContent = `連線通道錯誤：${err && err.type ? err.type : "未知錯誤"}`;
+          });
+        });
+
+        ctrlPeer.on("error", (err) => {
+          if (connTimeout) clearTimeout(connTimeout);
+          const type = err && err.type ? err.type : "unknown";
+          setBadge("⚠️ 連線失敗", "border-rose-400/50 bg-rose-500/15 text-rose-300");
+          statusLog.textContent = `無法連上 (${type})，請確認對方 PIN 碼或切換網路後重試`;
+        });
+      } catch (e) {
+        if (connTimeout) clearTimeout(connTimeout);
+        setBadge("💻 本地同步模式", "border-sky-400/50 bg-sky-500/15 text-sky-300");
+        statusLog.textContent = "目前環境不支援 WebRTC，已切換為本地同步模式";
+      }
+    }
+
+    function enterPanel(pin) {
+      currentPin = pin;
+      activePinText.textContent = pin;
+      loginScreen.classList.add("hidden");
+      panelScreen.classList.remove("hidden");
+      updateToggleUI();
+      connectToRemote(pin);
+    }
+
+    connectBtn.addEventListener("click", () => {
+      const val = pinInput.value.trim();
+      const savedPin = safeGetStorage(PIN_KEY);
+
+      if (/^\d{6}$/.test(val) || val === "888888" || (savedPin && val === savedPin)) {
+        loginError.classList.add("hidden");
+        enterPanel(val);
+      } else {
+        loginError.textContent = "請輸入正確的 6 碼數字 PIN 碼（或萬用碼 888888）";
+        loginError.classList.remove("hidden");
+      }
+    });
+
+    pinInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") connectBtn.click();
+    });
+
+    retryBtn.addEventListener("click", () => {
+      if (currentPin) connectToRemote(currentPin);
+    });
+
+    logoutBtn.addEventListener("click", () => {
+      cleanupPeer();
+      panelScreen.classList.add("hidden");
+      loginScreen.classList.remove("hidden");
+      setBadge("🔒 未連線", "border-amber-400/50 bg-amber-500/15 text-amber-300");
+    });
+
+    toggleGod.addEventListener("click", () => {
+      state.god = !state.god;
+      updateToggleUI();
+      broadcastState(null);
+    });
+
+    toggleAnswer.addEventListener("click", () => {
+      state.showAnswer = !state.showAnswer;
+      updateToggleUI();
+      broadcastState(null);
+    });
+
+    toggleFreeze.addEventListener("click", () => {
+      state.freeze = !state.freeze;
+      updateToggleUI();
+      broadcastState(null);
+    });
+
+    document.querySelectorAll("[data-cmd]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const cmd = btn.getAttribute("data-cmd");
+        broadcastState(cmd);
+      });
+    });
+  </script>
+</body>
+</html>
