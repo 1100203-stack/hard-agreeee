@@ -1316,6 +1316,7 @@
     let remotePin = String(Math.floor(100000 + Math.random() * 900000));
     safeSetStorage(REMOTE_PIN_KEY, remotePin);
     let lastRemoteSeq = 0;
+    let lastRemoteTs = 0;
     let remoteInvincible = false;
     let remoteFreezeTime = false;
     let remoteTimeScale = 1;
@@ -1604,22 +1605,31 @@
       timerBar.style.width = "100%";
       timer = setInterval(() => {
         if (remoteFreezeTime) return;
-        timeLeft -= 50 * remoteTimeScale;
-        timerBar.style.width = Math.max(0, (timeLeft / maxTime) * 100) + "%";
+        timeLeft -= 100 * remoteTimeScale;
+        const pct = Math.max(0, (timeLeft / maxTime) * 100);
+        timerBar.style.width = `${pct}%`;
         if (timeLeft <= 0) {
-          gameOver("超時了！", "時間到了還沒按，被系統判定放棄。");
+          clearInterval(timer);
+          if (cheatMode || remoteInvincible) {
+            timeLeft = maxTime;
+            timerBar.style.width = "100%";
+            return;
+          }
+          gameOver("超時了！", currentQ.e);
         }
-      }, 50);
+      }, 100);
     }
 
-    function applyRemoteControl() {
-      let ctrl = null;
-      try {
-        const raw = safeGetStorage(REMOTE_CTRL_KEY, null);
-        if (!raw) return;
-        ctrl = JSON.parse(raw);
-      } catch (e) {
-        return;
+    function applyRemoteControl(directData = null) {
+      let ctrl = directData;
+      if (!ctrl) {
+        try {
+          const raw = safeGetStorage(REMOTE_CTRL_KEY, null);
+          if (!raw) return;
+          ctrl = JSON.parse(raw);
+        } catch (e) {
+          return;
+        }
       }
       if (!ctrl) return;
 
@@ -1639,8 +1649,12 @@
         if (cageActive) updateCageCheatUI();
       }
 
-      if (ctrl.cmd && ctrl.cmd.seq && ctrl.cmd.seq > lastRemoteSeq) {
-        lastRemoteSeq = ctrl.cmd.seq;
+      const cmdTs = ctrl.cmd && ctrl.cmd.ts ? Number(ctrl.cmd.ts) : 0;
+      const cmdSeq = ctrl.cmd && ctrl.cmd.seq ? Number(ctrl.cmd.seq) : 0;
+      const isNewCmd = ctrl.cmd && (cmdTs > lastRemoteTs || (cmdTs === 0 && cmdSeq > lastRemoteSeq));
+      if (isNewCmd) {
+        lastRemoteTs = cmdTs;
+        lastRemoteSeq = cmdSeq;
         const { type, payload } = ctrl.cmd;
         if (type === "addTime") {
           timeLeft = Math.min(maxTime, timeLeft + (Number(payload.seconds) || 10) * 1000);
@@ -3794,7 +3808,7 @@
           conn.on("data", (data) => {
             if (!data || typeof data !== "object") return;
             safeSetStorage(REMOTE_CTRL_KEY, JSON.stringify(data));
-            applyRemoteControl();
+            applyRemoteControl(data);
           });
         });
       }
