@@ -593,9 +593,12 @@
         });
 
         peer.on("connection", (conn) => {
-          // 亮綠背景：控制端已成功連入
-          pinBadge.className = "px-3 py-1 rounded-full border-2 border-emerald-300 bg-emerald-400 text-slate-950 text-xs font-black font-mono transition-colors";
-          showToast("🌐 遠端控制面板已連線！");
+          conn.on("open", () => {
+            // 亮綠背景：控制端已真正建立雙向通道
+            pinBadge.className = "px-3 py-1 rounded-full border-2 border-emerald-300 bg-emerald-400 text-slate-950 text-xs font-black font-mono transition-colors";
+            showToast("🌐 遠端控制面板已連線！");
+            try { conn.send({ ack: true, ts: Date.now() }); } catch (e) {}
+          });
 
           conn.on("data", (data) => {
             applyRemoteControl(data);
