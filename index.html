@@ -8,6 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
+  <!-- 引入 PeerJS 支援跨裝置遠端控制 -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 
   <style>
     /* ==========================================
@@ -3750,6 +3752,24 @@
       });
       setInterval(applyRemoteControl, 600);
       applyRemoteControl();
+    } catch (e) {}
+
+    // 跨裝置遠端控制接收器（PeerJS WebRTC）
+    try {
+      if (typeof Peer !== "undefined") {
+        const peer = new Peer(`agreeee-${remotePin}`);
+        peer.on("open", () => {
+          const pill = document.getElementById("remotePinPill");
+          if (pill) pill.title = "雲端遠端連線就緒！別人輸入此 6 碼 PIN 碼即可跨裝置控制";
+        });
+        peer.on("connection", (conn) => {
+          conn.on("data", (data) => {
+            if (!data || typeof data !== "object") return;
+            safeSetStorage(REMOTE_CTRL_KEY, JSON.stringify(data));
+            applyRemoteControl();
+          });
+        });
+      }
     } catch (e) {}
   </script>
 </body>
